@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1028342719815",
+    "project_id": "shulexpert",
+    "storage_bucket": "shulexpert.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1028342719815:android:70c346725f97afec0a1862",
+        "android_client_info": {
+          "package_name": "com.shulexpert.shule_xpert"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAcP8dMhdPFSEKkNF86RhJQcgu1YqJVB94"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
