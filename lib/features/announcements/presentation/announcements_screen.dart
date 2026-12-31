@@ -10,6 +10,7 @@ import '../../../core/widgets/app_screen_scaffold.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../board/presentation/board_widgets.dart';
 import '../../parent/data/parent_api.dart';
+import '../../parent/data/parent_provider.dart';
 import '../../teacher/data/teacher_api.dart';
 import '../../teacher/data/teacher_provider.dart';
 import '../../teacher/presentation/teacher_kit.dart' show titleOf;
@@ -69,6 +70,7 @@ class ParentAnnouncementsScreen extends StatelessWidget {
       list: api.announcements,
       openOne: api.announcement,
       markRead: api.markAnnouncementsRead,
+      onUnreadChanged: context.read<ParentProvider>().refreshAnnouncements,
     );
   }
 }

@@ -100,10 +100,7 @@ class _TeacherCharacterAssessmentScreenState
       final id = asInt(a['classID']);
       if (id == null || seen.contains(id)) continue;
       seen.add(id);
-      out.add({
-        'classID': id,
-        'class_name': s(a['class_name']),
-      });
+      out.add({'classID': id, 'class_name': s(a['class_name'])});
     }
     if (out.isEmpty) {
       for (final c in _mainClasses) {
@@ -128,10 +125,7 @@ class _TeacherCharacterAssessmentScreenState
       final key = '$sid';
       if (seen.contains(key)) continue;
       seen.add(key);
-      out.add({
-        'subclassID': sid,
-        'subclass_name': s(a['subclass_name']),
-      });
+      out.add({'subclassID': sid, 'subclass_name': s(a['subclass_name'])});
     }
     if (out.isEmpty) {
       for (final sc in asMaps(_data?['subclasses'])) {
@@ -162,7 +156,9 @@ class _TeacherCharacterAssessmentScreenState
   Future<void> _loadHub() async {
     if (_data == null) setState(() => _loading = true);
     try {
-      final res = await context.read<TeacherApi>().page('/character-assessment');
+      final res = await context.read<TeacherApi>().page(
+        '/character-assessment',
+      );
       if (!mounted) return;
       if (res['success'] == false) {
         throw FormError(
@@ -253,7 +249,9 @@ class _TeacherCharacterAssessmentScreenState
       _assignment = id == null ? null : _pickAssignment(id, null);
       _students = const [];
     });
-    final subs = id == null ? const <Map<String, dynamic>>[] : _subclassOptions(id);
+    final subs = id == null
+        ? const <Map<String, dynamic>>[]
+        : _subclassOptions(id);
     if (subs.length == 1) {
       setState(() {
         _subclassId = asInt(subs.first['subclassID']);
@@ -280,10 +278,7 @@ class _TeacherCharacterAssessmentScreenState
       context: context,
       title: l.t('Kikundi', 'Subclass / group'),
       options: [
-        AppPickerOption(
-          id: '',
-          label: l.t('Makundi yote', 'All groups'),
-        ),
+        AppPickerOption(id: '', label: l.t('Makundi yote', 'All groups')),
         for (final sc in subs)
           AppPickerOption(
             id: '${asInt(sc['subclassID'])}',
@@ -593,15 +588,9 @@ class _TeacherCharacterAssessmentScreenState
           return '';
         }();
         if (type == 'text') {
-          cats.add({
-            'categoryID': catId,
-            'description': s(a['description']),
-          });
+          cats.add({'categoryID': catId, 'description': s(a['description'])});
         } else if (asInt(a['choiceID']) != null) {
-          cats.add({
-            'categoryID': catId,
-            'choiceID': asInt(a['choiceID']),
-          });
+          cats.add({'categoryID': catId, 'choiceID': asInt(a['choiceID'])});
         }
       }
       if (cats.isEmpty) continue;
@@ -622,6 +611,14 @@ class _TeacherCharacterAssessmentScreenState
       );
       return;
     }
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi tathmini za wanafunzi ${payload.length}?',
+      en: 'Save assessments for ${payload.length} students?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     try {
       final res = await api.send('/character-assessment', {
         'assessments': payload,
@@ -743,7 +740,8 @@ class _TeacherCharacterAssessmentScreenState
                 Expanded(
                   child: AppSheetField(
                     label: l.t('Kikundi', 'Group'),
-                    value: _subclassName ??
+                    value:
+                        _subclassName ??
                         (_classId == null ? null : l.t('Yote', 'All')),
                     placeholder: l.t('Chagua', 'Select'),
                     onTap: _pickSubclass,
@@ -871,11 +869,9 @@ class _TeacherCharacterAssessmentScreenState
                                               Text(
                                                 s(st['full_name']),
                                                 maxLines: 1,
-                                                overflow:
-                                                    TextOverflow.ellipsis,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
-                                                  fontFamily:
-                                                      'Century Gothic',
+                                                  fontFamily: 'Century Gothic',
                                                   fontSize: 13.5,
                                                   fontWeight: FontWeight.w800,
                                                   color: palette.text,
@@ -901,10 +897,8 @@ class _TeacherCharacterAssessmentScreenState
                                         ),
                                         _statusPill(l, st),
                                         IconButton(
-                                          tooltip:
-                                              l.t('Historia', 'History'),
-                                          onPressed: () =>
-                                              _openHistory(st),
+                                          tooltip: l.t('Historia', 'History'),
+                                          onPressed: () => _openHistory(st),
                                           icon: Icon(
                                             Icons.history_rounded,
                                             size: 20,
@@ -914,19 +908,14 @@ class _TeacherCharacterAssessmentScreenState
                                         IconButton(
                                           tooltip: st['is_complete'] == true
                                               ? l.t('Hariri', 'Edit')
-                                              : l.t(
-                                                  'Tathmini',
-                                                  'Assess',
-                                                ),
-                                          onPressed:
-                                              st['can_assess'] == true
+                                              : l.t('Tathmini', 'Assess'),
+                                          onPressed: st['can_assess'] == true
                                               ? () => _assessStudent(st)
                                               : null,
                                           icon: Icon(
                                             st['is_complete'] == true
                                                 ? Icons.edit_rounded
-                                                : Icons
-                                                    .rate_review_rounded,
+                                                : Icons.rate_review_rounded,
                                             size: 20,
                                             color: st['can_assess'] == true
                                                 ? AppColors.primary

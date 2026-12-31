@@ -180,10 +180,7 @@ class _TeacherLearningPortalQuizBuilderState
     final options = <AppPickerOption>[
       if (optional) const AppPickerOption(id: '', label: '—'),
       for (final m in items)
-        AppPickerOption(
-          id: '${asInt(m[idKey]) ?? ''}',
-          label: s(m[labelKey]),
-        ),
+        AppPickerOption(id: '${asInt(m[idKey]) ?? ''}', label: s(m[labelKey])),
     ];
     final picked = await showAppPickerSheet(
       context: context,
@@ -381,6 +378,14 @@ class _TeacherLearningPortalQuizBuilderState
       return;
     }
 
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi jaribio hili?',
+      en: 'Save this quiz?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       if (await _isOffline()) {
@@ -390,10 +395,7 @@ class _TeacherLearningPortalQuizBuilderState
           'body': body,
         });
         if (!mounted) return;
-        Navigator.pop(
-          context,
-          l.t('Imewekwa foleni', 'Queued'),
-        );
+        Navigator.pop(context, l.t('Imewekwa foleni', 'Queued'));
         return;
       }
       final res = widget.quizId == null
@@ -560,8 +562,7 @@ class _TeacherLearningPortalQuizBuilderState
           AppSheetField(
             label: l.t('Inafungwa', 'Closes at'),
             placeholder: l.t('Chagua tarehe na muda', 'Pick date & time'),
-            value:
-                _displayDt(_closesAt).isEmpty ? null : _displayDt(_closesAt),
+            value: _displayDt(_closesAt).isEmpty ? null : _displayDt(_closesAt),
             icon: Icons.event_rounded,
             onTap: () => _pickDateTime(opens: false),
           ),
@@ -671,8 +672,8 @@ class _MatchPair {
   final TextEditingController right;
 
   _MatchPair({TextEditingController? left, TextEditingController? right})
-      : left = left ?? TextEditingController(),
-        right = right ?? TextEditingController();
+    : left = left ?? TextEditingController(),
+      right = right ?? TextEditingController();
 
   void dispose() {
     left.dispose();
@@ -740,10 +741,7 @@ class _QuizItemDraft {
           'points': pts,
         };
       default:
-        return {
-          'question_text': question.text.trim(),
-          'points': pts,
-        };
+        return {'question_text': question.text.trim(), 'points': pts};
     }
   }
 
@@ -809,7 +807,10 @@ class _SectionCard extends StatelessWidget {
             ],
           ),
           BoardTextField(
-            label: l.t('Kichwa cha sehemu (si lazima)', 'Section title (optional)'),
+            label: l.t(
+              'Kichwa cha sehemu (si lazima)',
+              'Section title (optional)',
+            ),
             controller: section.title,
           ),
           const SizedBox(height: 10),
@@ -817,7 +818,9 @@ class _SectionCard extends StatelessWidget {
             BoardTextField(
               label: l.t('Alama', 'Marks'),
               controller: section.points,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
             ),
             const SizedBox(height: 8),
             for (var i = 0; i < section.pairs.length; i++) ...[
@@ -841,7 +844,11 @@ class _SectionCard extends StatelessWidget {
                         p.dispose();
                         onChanged();
                       },
-                      icon: Icon(Icons.close_rounded, size: 18, color: palette.muted),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: palette.muted,
+                      ),
                     ),
                 ],
               ),
@@ -935,7 +942,11 @@ class _ItemEditor extends StatelessWidget {
               if (canRemove)
                 IconButton(
                   onPressed: onRemove,
-                  icon: Icon(Icons.close_rounded, size: 18, color: palette.muted),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: palette.muted,
+                  ),
                 ),
             ],
           ),

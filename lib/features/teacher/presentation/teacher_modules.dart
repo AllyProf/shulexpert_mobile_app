@@ -1389,9 +1389,11 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
               'national_id',
             }.contains(k),
             initial: s(_initialFor(k)),
-            type: k.contains('date')
-                ? FType.date
-                : (k == 'gender' ? FType.choice : FType.text),
+            type: switch (k) {
+              'gender' => FType.choice,
+              'phone_number' => FType.phone,
+              _ => k.contains('date') ? FType.date : FType.text,
+            },
             options: k == 'gender'
                 ? const [
                     AppPickerOption(id: 'Male', label: 'Male'),

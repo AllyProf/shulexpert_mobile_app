@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/l10n/locale_provider.dart';
@@ -32,9 +33,9 @@ class WatchmanServicesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.watch<LocaleProvider>();
-    void open(Widget page) => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => page),
-    );
+    void open(Widget page) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => page));
 
     final items = [
       (
@@ -56,16 +57,16 @@ class WatchmanServicesScreen extends StatelessWidget {
         onOpenVisitors,
       ),
       (
+        Icons.edit_note_rounded,
+        const Color(0xFF00897B),
+        l.t('Daftari langu', 'My Notebook'),
+        () => context.push('/notebook'),
+      ),
+      (
         Icons.checklist_rounded,
         const Color(0xFF1565C0),
         l.t('Kazi (SGPM)', 'SGPM Tasks'),
         () => open(const TeacherSgpmScreen()),
-      ),
-      (
-        Icons.insights_rounded,
-        const Color(0xFF2E7D32),
-        l.t('Utendaji', 'Scorecard'),
-        () => open(const TeacherScorecardScreen()),
       ),
       (
         Icons.inventory_2_rounded,

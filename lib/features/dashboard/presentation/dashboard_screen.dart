@@ -3,15 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/l10n/locale_provider.dart';
+import '../../../core/utils/relative_time.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/system_alerts_strip.dart';
 import '../../auth/data/auth_provider.dart';
+import '../../parent/data/parent_alerts.dart';
 import '../../parent/data/parent_nav.dart';
 import '../../parent/data/parent_provider.dart';
 import 'widgets/home_chrome.dart';
-
-class _ParentLatestBannerSession {
-  static bool dismissed = false;
-}
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -98,7 +97,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final t =
         '${n['event'] ?? ''} ${n['type'] ?? ''} ${n['source'] ?? ''} ${n['screen'] ?? ''} ${n['title'] ?? ''}'
             .toLowerCase();
-    if (t.contains('exam') || t.contains('result') || t.contains('published') || t.contains('matokeo')) {
+    if (t.contains('exam') ||
+        t.contains('result') ||
+        t.contains('published') ||
+        t.contains('matokeo')) {
       return (Icons.assignment_turned_in_rounded, const Color(0xFF1565C0));
     }
     if (t.contains('report')) {
@@ -128,10 +130,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Future<void> _openAlert(
-    BuildContext context,
-    Map<String, dynamic> n,
-  ) async {
+  Future<void> _openAlert(BuildContext context, Map<String, dynamic> n) async {
     final parent = context.read<ParentProvider>();
     final id = n['id'];
     final source = '${n['source'] ?? 'all'}';
@@ -141,6 +140,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (!context.mounted) return;
     final open = n['open'] is Map ? n['open'] : null;
     context.push(_routeForAlert(n), extra: open);
+  }
+
+  void _openUpdate(BuildContext context, Map<String, dynamic> update) {
+    context.read<ParentProvider>().hideUpdates([update]);
+    // Announcements keep their own read state on the announcements screen.
+    if (update['source'] == 'announcement') {
+      context.push('/parent-announcements');
+      return;
+    }
+    _openAlert(context, update);
   }
 
   @override
@@ -157,18 +166,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               .map((e) => e.cast<String, dynamic>())
               .toList()
         : auth.children;
-    final resultCards = parent.resultCards.isNotEmpty
-        ? parent.resultCards
-        : (dash?['result_cards'] is List
-              ? (dash!['result_cards'] as List)
-                    .whereType<Map>()
-                    .map((e) => e.cast<String, dynamic>())
-                    .toList()
-              : const <Map<String, dynamic>>[]);
-    // Home shows dashboard alerts[]; bell list stays on GET /notifications.
-    final notifications = parent.alerts.isNotEmpty
-        ? parent.alerts
-        : parent.notifications;
+    final resultCards = parent.resultCards;
+    final notifications = parent.homeAlerts;
 
     double? avgAttendance;
     if (students.isNotEmpty) {
@@ -186,22 +185,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
     }
 
-    final latestResult = resultCards.isNotEmpty ? resultCards.first : null;
-    final latestNotice = notifications.isNotEmpty ? notifications.first : null;
+    final updates = parent.newUpdates;
     final alertCount = parent.unread;
-
-    final adviceTitle = latestResult != null
-        ? locale.t('Matokeo ya hivi karibuni', 'Latest results')
-        : locale.t('Habari za shule', 'School updates');
-    // Keep original style: exam · student name
-    final adviceMessage = latestResult != null
-        ? '${latestResult['title'] ?? latestResult['exam_name'] ?? ''} · ${latestResult['subtitle'] ?? latestResult['student_name'] ?? auth.contextLabel}'
-        : (latestNotice != null
-              ? '${latestNotice['message'] ?? latestNotice['title'] ?? ''}'
-              : locale.t(
-                  'Hakuna arifa mpya kwa sasa.',
-                  'No new updates right now.',
-                ));
 
     final today = [
       (
@@ -271,6 +256,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         '/parent-subjects',
       ),
       (
+        Icons.edit_note_rounded,
+        const Color(0xFF00897B),
+        locale.t('Daftari langu', 'My Notebook'),
+        '/notebook',
+      ),
+      (
         Icons.inventory_2_rounded,
         const Color(0xFFEF6C00),
         locale.t('Package', 'Package'),
@@ -331,10 +322,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       backgroundColor: palette.header,
       body: Column(
         children: [
-          SafeArea(
-            bottom: false,
-            child: HomeProfileBar(unread: parent.unread),
-          ),
+          SafeArea(bottom: false, child: HomeProfileBar(unread: parent.unread)),
           Expanded(
             child: Container(
               width: double.infinity,
@@ -372,123 +360,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           style: const TextStyle(color: AppColors.error),
                         ),
                       ),
+                    const SystemAlertsStrip(),
                     HomeQuickCard(items: quick),
-                    if (!_ParentLatestBannerSession.dismissed) ...[
+                    if (updates.isNotEmpty) ...[
                       const SizedBox(height: 12),
-                      Dismissible(
-                        key: const ValueKey('parent-latest-banner'),
-                        direction: DismissDirection.endToStart,
-                        onDismissed: (_) {
-                          _ParentLatestBannerSession.dismissed = true;
-                          setState(() {});
-                        },
-                        background: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1B5E20),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.close_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                        child: Material(
-                          color: const Color(0xFF2E7D32),
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            onTap: () {
-                              if (latestResult != null) {
-                                final open = latestResult['open'] is Map
-                                    ? latestResult['open']
-                                    : latestResult;
-                                context.push(
-                                  '/parent-results',
-                                  extra: open,
-                                );
-                              } else {
-                                context.push('/notices');
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(14),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                12,
-                                11,
-                                10,
-                                11,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    latestResult != null
-                                        ? Icons.assignment_turned_in_rounded
-                                        : Icons.notifications_active_rounded,
-                                    size: 17,
-                                    color: Colors.white.withValues(alpha: 0.95),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          adviceTitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontFamily: 'Century Gothic',
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                        if (adviceMessage.trim().isNotEmpty)
-                                          Text(
-                                            adviceMessage,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontFamily: 'Century Gothic',
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.white.withValues(
-                                                alpha: 0.88,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    height: 30,
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      locale.t('Fungua', 'Open'),
-                                      style: const TextStyle(
-                                        fontFamily: 'Century Gothic',
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF2E7D32),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+                      _SchoolUpdatesCard(
+                        updates: updates,
+                        icon: _styleForAlert(updates.first, true).$1,
+                        onOpen: () => _openUpdate(context, updates.first),
+                        onDismiss: () => parent.hideUpdates(updates),
                       ),
                     ],
                     if (notifications.isNotEmpty) ...[
@@ -539,9 +419,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             final ink = palette.isDark
                                 ? palette.text
                                 : Colors.black;
-                            final time =
-                                '${n['time_ago'] ?? n['created_at'] ?? ''}'
-                                    .trim();
+                            final detail = '${n['message'] ?? n['body'] ?? ''}'
+                                .trim();
+                            final stamp =
+                                n['created_at_raw'] ??
+                                n['created_at'] ??
+                                n['date'] ??
+                                n['time_ago'];
+                            final time = isUpcomingExamAlert(n)
+                                ? shortDate(stamp, swahili: locale.isSwahili)
+                                : relativeTime(
+                                    stamp,
+                                    swahili: locale.isSwahili,
+                                  );
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 8),
                               child: Material(
@@ -599,6 +489,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                                   height: 1.2,
                                                 ),
                                               ),
+                                              if (detail.isNotEmpty) ...[
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  detail,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontFamily:
+                                                        'Century Gothic',
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: palette.muted,
+                                                  ),
+                                                ),
+                                              ],
                                               if (time.isNotEmpty) ...[
                                                 const SizedBox(height: 2),
                                                 Text(
@@ -661,6 +567,136 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Newest unread school update. Shown only while there is something new;
+/// swiping hides the current ones and the next new update brings it back.
+class _SchoolUpdatesCard extends StatelessWidget {
+  final List<Map<String, dynamic>> updates;
+  final IconData icon;
+  final VoidCallback onOpen;
+  final VoidCallback onDismiss;
+
+  const _SchoolUpdatesCard({
+    required this.updates,
+    required this.icon,
+    required this.onOpen,
+    required this.onDismiss,
+  });
+
+  static const _green = Color(0xFF2E7D32);
+
+  TextStyle _style(double size, FontWeight weight, [double alpha = 1]) =>
+      TextStyle(
+        fontFamily: 'Century Gothic',
+        fontSize: size,
+        fontWeight: weight,
+        color: Colors.white.withValues(alpha: alpha),
+        height: 1.3,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = context.watch<LocaleProvider>();
+    final update = updates.first;
+    final heading = locale.t('Habari mpya za shule', 'New school updates');
+    final title = '${update['title'] ?? ''}'.trim();
+    final message = '${update['message'] ?? update['body'] ?? ''}'
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final stamp = update['created_at_raw'] ?? update['created_at'];
+    final time = isUpcomingExamAlert(update)
+        ? shortDate(stamp, swahili: locale.isSwahili)
+        : relativeTime(stamp, swahili: locale.isSwahili);
+
+    return Dismissible(
+      key: ValueKey('school-update-${updateKey(update)}'),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) => onDismiss(),
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1B5E20),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Icon(Icons.close_rounded, color: Colors.white),
+      ),
+      child: Material(
+        color: _green,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        updates.length > 1
+                            ? '$heading (${updates.length})'
+                            : heading,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _style(11, FontWeight.w600, 0.85),
+                      ),
+                      if (title.isNotEmpty)
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _style(13.5, FontWeight.w800),
+                        ),
+                      if (message.isNotEmpty)
+                        Text(
+                          message,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: _style(11.5, FontWeight.w600, 0.9),
+                        ),
+                      if (time.isNotEmpty)
+                        Text(
+                          time,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _style(11, FontWeight.w600, 0.8),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  height: 30,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    locale.t('Fungua', 'Open'),
+                    style: const TextStyle(
+                      fontFamily: 'Century Gothic',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: _green,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

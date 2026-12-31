@@ -8,10 +8,12 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/locale_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/app_picker_sheet.dart';
 import '../../../core/widgets/app_screen_scaffold.dart';
 import '../../../core/widgets/countdown.dart';
 import '../../../core/widgets/paginated_list.dart';
+import '../../../core/widgets/phone_network_badge.dart';
 
 Map<String, dynamic> asMap(dynamic v) =>
     v is Map ? v.cast<String, dynamic>() : <String, dynamic>{};
@@ -32,7 +34,66 @@ String s(dynamic v) => v == null ? '' : '$v'.trim();
 /// Error shown to the user as-is (validation) without leaving the form.
 class FormError implements Exception {
   final String message;
-  const FormError(this.message);
+  final String? field;
+  final Map<String, String> fields;
+  const FormError(
+    this.message, {
+    this.field,
+    this.fields = const {},
+  });
+}
+
+Map<String, String> formFieldErrors(Object error) {
+  if (error is FormError) {
+    return {
+      if (error.field != null && error.field!.trim().isNotEmpty)
+        error.field!: error.message,
+      ...error.fields,
+    };
+  }
+  if (error is ApiException) {
+    final bag = error.errors;
+    if (bag == null || bag.isEmpty) return {};
+    final out = <String, String>{};
+    for (final e in bag.entries) {
+      if (e.key == 'hint' || e.key == 'restart' || e.key == 'attempts_left') {
+        continue;
+      }
+      final raw = e.value;
+      final text = raw is List && raw.isNotEmpty ? '${raw.first}' : '$raw';
+      if (text.trim().isNotEmpty) out[e.key] = text.trim();
+    }
+    return out;
+  }
+  return {};
+}
+
+class FormSheetScope extends InheritedWidget {
+  final Map<String, String> errors;
+  const FormSheetScope({
+    super.key,
+    required this.errors,
+    required super.child,
+  });
+
+  static String? errorFor(BuildContext context, String? key) {
+    if (key == null || key.isEmpty) return null;
+    final scope = context.dependOnInheritedWidgetOfExactType<FormSheetScope>();
+    if (scope == null || scope.errors.isEmpty) return null;
+    final want = key.toLowerCase();
+    for (final e in scope.errors.entries) {
+      final k = e.key.toLowerCase();
+      if (k == want ||
+          k.replaceAll('_', '') == want.replaceAll('_', '')) {
+        return e.value;
+      }
+    }
+    return null;
+  }
+
+  @override
+  bool updateShouldNotify(FormSheetScope oldWidget) =>
+      oldWidget.errors != errors;
 }
 
 typedef DataBuilder = Widget Function(
@@ -247,11 +308,24 @@ class _FormSheet extends StatefulWidget {
 class _FormSheetState extends State<_FormSheet> {
   bool _submitting = false;
   String? _headerError;
+  Map<String, String> _fieldErrors = const {};
 
   Future<void> _submit() async {
+    final l = context.read<LocaleProvider>();
+    final ok = await showAppConfirm(
+      context,
+      title: widget.title,
+      message: l.t(
+        'Una uhakika unataka kuendelea?',
+        'Are you sure you want to continue?',
+      ),
+      confirmLabel: widget.submitLabel,
+    );
+    if (!ok || !mounted) return;
     setState(() {
       _submitting = true;
       _headerError = null;
+      _fieldErrors = const {};
     });
     try {
       final msg = await widget.onSubmit();
@@ -259,9 +333,13 @@ class _FormSheetState extends State<_FormSheet> {
       Navigator.pop(context, msg);
     } catch (e) {
       if (!mounted) return;
+      final fields = formFieldErrors(e);
       setState(() {
         _submitting = false;
-        _headerError = e is FormError ? e.message : friendlyError(e);
+        _fieldErrors = fields;
+        _headerError = fields.isEmpty
+            ? (e is FormError ? e.message : friendlyError(e))
+            : null;
       });
     }
   }
@@ -354,14 +432,17 @@ class _FormSheetState extends State<_FormSheet> {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: StatefulBuilder(
-                  builder: (ctx, set) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final w in widget.fields(ctx, set)) ...[
-                        w,
-                        const SizedBox(height: 14),
+                  builder: (ctx, set) => FormSheetScope(
+                    errors: _fieldErrors,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final w in widget.fields(ctx, set)) ...[
+                          w,
+                          const SizedBox(height: 14),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -426,6 +507,8 @@ class BoardTextField extends StatelessWidget {
   final int? minLines;
   final TextInputType? keyboardType;
   final bool compact;
+  final String? error;
+  final String? errorKey;
 
   const BoardTextField({
     super.key,
@@ -436,6 +519,8 @@ class BoardTextField extends StatelessWidget {
     this.minLines,
     this.keyboardType,
     this.compact = false,
+    this.error,
+    this.errorKey,
   });
 
   @override
@@ -445,6 +530,72 @@ class BoardTextField extends StatelessWidget {
     // Never let minLines exceed maxLines (TextField assertion).
     final rawMin = minLines ?? (multi ? (maxLines >= 3 ? 3 : maxLines) : 1);
     final min = rawMin.clamp(1, maxLines);
+    final err = error ?? FormSheetScope.errorFor(context, errorKey);
+    final hasError = err != null && err.isNotEmpty;
+    Widget field(BuildContext context, Widget? suffix) => TextField(
+      controller: controller,
+      maxLines: maxLines,
+      minLines: min,
+      keyboardType: keyboardType,
+      style: TextStyle(
+        fontFamily: 'Century Gothic',
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: palette.text,
+      ),
+      cursorColor: AppColors.primary,
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: palette.card,
+        hintText: hint,
+        hintStyle: TextStyle(
+          fontFamily: 'Century Gothic',
+          color: palette.muted,
+          fontWeight: FontWeight.w500,
+        ),
+        suffixIcon: suffix,
+        suffixIconConstraints: kPhoneNetworkSuffixConstraints,
+        isDense: compact || !multi,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: multi ? 14 : (compact ? 12 : 13),
+        ),
+        errorText: hasError ? err : null,
+        errorStyle: const TextStyle(
+          fontFamily: 'Century Gothic',
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.error,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: hasError ? AppColors.error : palette.border,
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: hasError ? AppColors.error : palette.border,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: hasError ? AppColors.error : AppColors.primary,
+            width: 1.5,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        ),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -458,49 +609,10 @@ class BoardTextField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          maxLines: maxLines,
-          minLines: min,
-          keyboardType: keyboardType,
-          style: TextStyle(
-            fontFamily: 'Century Gothic',
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: palette.text,
-          ),
-          cursorColor: AppColors.primary,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: palette.card,
-            hintText: hint,
-            hintStyle: TextStyle(
-              fontFamily: 'Century Gothic',
-              color: palette.muted,
-              fontWeight: FontWeight.w500,
-            ),
-            isDense: compact || !multi,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: multi ? 14 : (compact ? 12 : 13),
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: palette.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: palette.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.5,
-              ),
-            ),
-          ),
-        ),
+        if (keyboardType == TextInputType.phone)
+          PhoneNetworkField(controller: controller, builder: field)
+        else
+          field(context, null),
       ],
     );
   }

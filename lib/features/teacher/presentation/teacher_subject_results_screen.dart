@@ -1,4 +1,4 @@
-﻿import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -184,10 +184,10 @@ class TeacherSubjectResultsScreen extends StatefulWidget {
   });
 
   const TeacherSubjectResultsScreen.edit({super.key})
-      : mode = SubjectResultsMode.edit;
+    : mode = SubjectResultsMode.edit;
 
   const TeacherSubjectResultsScreen.view({super.key})
-      : mode = SubjectResultsMode.view;
+    : mode = SubjectResultsMode.view;
 
   @override
   State<TeacherSubjectResultsScreen> createState() =>
@@ -230,7 +230,10 @@ class _TeacherSubjectResultsScreenState
   }
 
   List<String> get _terms =>
-      (_hub?['terms'] as List?)?.map((e) => '$e').where((e) => e.isNotEmpty).toList() ??
+      (_hub?['terms'] as List?)
+          ?.map((e) => '$e')
+          .where((e) => e.isNotEmpty)
+          .toList() ??
       const [];
 
   List<Map<String, dynamic>> get _exams {
@@ -248,7 +251,8 @@ class _TeacherSubjectResultsScreenState
       }).toList();
     }
     if (_editMode || _viewMode) {
-      list = [...list]..sort((a, b) {
+      list = [...list]
+        ..sort((a, b) {
           final ah = a['has_results'] == true ? 0 : 1;
           final bh = b['has_results'] == true ? 0 : 1;
           if (ah != bh) return ah.compareTo(bh);
@@ -270,8 +274,8 @@ class _TeacherSubjectResultsScreenState
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return _rows;
     return _rows.where((r) {
-      final hay =
-          '${r.name} ${r.indexNo} ${r.marks} ${r.grade} ${r.remark}'.toLowerCase();
+      final hay = '${r.name} ${r.indexNo} ${r.marks} ${r.grade} ${r.remark}'
+          .toLowerCase();
       return hay.contains(q);
     }).toList();
   }
@@ -317,13 +321,9 @@ class _TeacherSubjectResultsScreenState
   }
 
   String get _gateMessage => context.read<LocaleProvider>().t(
-        _editMode
-            ? 'Kuhariri matokeo kumefungwa.'
-            : 'Kuongeza matokeo kumefungwa.',
-        _editMode
-            ? 'Editing results is disabled.'
-            : 'Adding results is disabled.',
-      );
+    _editMode ? 'Kuhariri matokeo kumefungwa.' : 'Kuongeza matokeo kumefungwa.',
+    _editMode ? 'Editing results is disabled.' : 'Adding results is disabled.',
+  );
 
   Future<void> _bootstrap() async {
     final teacher = context.read<TeacherProvider>();
@@ -368,7 +368,7 @@ class _TeacherSubjectResultsScreenState
       });
       // View Results: leave subject empty so placeholder shows.
       if (!_viewMode && list.isNotEmpty) {
-        await _selectSubject(list.first, autoExam: false);
+        await _selectSubject(list.first, autoExam: true);
       }
     } catch (e) {
       if (!mounted) return;
@@ -422,11 +422,15 @@ class _TeacherSubjectResultsScreenState
         _loadingHub = false;
         if (papers.length == 1) _paper = papers.first;
       });
-      if (autoExam) {
-        final exams = _exams;
-        if (exams.length == 1 &&
-            (papers.isEmpty || _paper != null || papers.length <= 1)) {
-          await _selectExam(exams.first);
+      if (autoExam && _exams.isNotEmpty) {
+        if (papers.isEmpty || _paper != null || papers.length <= 1) {
+          final ordered = [..._exams]
+            ..sort((a, b) {
+              final ia = asInt(a['exam_id'] ?? a['examID'] ?? a['id']) ?? 0;
+              final ib = asInt(b['exam_id'] ?? b['examID'] ?? b['id']) ?? 0;
+              return ib.compareTo(ia);
+            });
+          await _selectExam(ordered.first);
         }
       }
     } catch (e) {
@@ -514,7 +518,11 @@ class _TeacherSubjectResultsScreenState
           setState(() => _exam = e);
           showAppToast(
             context,
-            l.t('Chagua paper kisha wanafunzi watapakia.', 'Pick a paper next.'),
+            l.t(
+              'Chagua paper kisha wanafunzi watapakia.',
+              'Pick a paper next.',
+            ),
+            animate: false,
           );
           return;
         }
@@ -581,20 +589,20 @@ class _TeacherSubjectResultsScreenState
       try {
         final resultsRes = switch (widget.mode) {
           SubjectResultsMode.view => await api.subjectResultsViewMarks(
-              classSubjectId: csId,
-              examId: examId,
-              componentId: componentId,
-            ),
+            classSubjectId: csId,
+            examId: examId,
+            componentId: componentId,
+          ),
           SubjectResultsMode.edit => await api.subjectResultsEditMarks(
-              classSubjectId: csId,
-              examId: examId,
-              componentId: componentId,
-            ),
+            classSubjectId: csId,
+            examId: examId,
+            componentId: componentId,
+          ),
           SubjectResultsMode.add => await api.results(
-              csId,
-              examId: examId,
-              componentId: componentId,
-            ),
+            csId,
+            examId: examId,
+            componentId: componentId,
+          ),
         };
         resultData = asMap(resultsRes['data'] ?? resultsRes);
       } catch (_) {
@@ -606,14 +614,13 @@ class _TeacherSubjectResultsScreenState
         asMap(studentsRes['data'] ?? studentsRes)['students'] ??
             studentsRes['students'],
       );
-      final marksRows = asMaps(
-        resultData['results'] ?? resultData['students'],
-      );
+      final marksRows = asMaps(resultData['results'] ?? resultData['students']);
       final byId = <int, Map<String, String>>{};
       for (final r in marksRows) {
         final id = asInt(r['studentID'] ?? r['student_id'] ?? r['id']);
         if (id == null) continue;
-        final m = r['marks'] ??
+        final m =
+            r['marks'] ??
             r['total_marks'] ??
             r['exam_marks'] ??
             r['score'] ??
@@ -651,9 +658,7 @@ class _TeacherSubjectResultsScreenState
               id: id,
               name: _studentName(st),
               indexNo: s(st['examination_number']),
-              photoUrl: photo.isNotEmpty
-                  ? photo
-                  : (existing?['photo'] ?? ''),
+              photoUrl: photo.isNotEmpty ? photo : (existing?['photo'] ?? ''),
               canEnter: !_readOnly && st['can_enter_result'] != false,
               marks: existing?['marks'] ?? '',
               grade: existing?['grade'] ?? '',
@@ -808,10 +813,7 @@ class _TeacherSubjectResultsScreenState
     try {
       final res = await api.upload(
         save ? '/results/upload-excel' : '/results/parse-excel',
-        fields: {
-          'class_subject_id': csId,
-          'exam_id': examId,
-        },
+        fields: {'class_subject_id': csId, 'exam_id': examId},
         files: [await http.MultipartFile.fromPath('file', file.path!)],
       );
 
@@ -824,14 +826,12 @@ class _TeacherSubjectResultsScreenState
         showAppToast(
           context,
           rows.isEmpty
-              ? resultMessage(
-                  res,
-                  l.t('Hakiki imekamilika', 'Preview ready'),
-                )
+              ? resultMessage(res, l.t('Hakiki imekamilika', 'Preview ready'))
               : l.t(
                   'Safiri ${rows.length} zimepatikana',
                   '${rows.length} row(s) parsed',
                 ),
+          animate: false,
         );
         if (mounted) {
           await showItemDetail(
@@ -890,10 +890,7 @@ class _TeacherSubjectResultsScreenState
       if (v == null || v < 0 || v > _maxMarks) {
         showAppToast(
           context,
-          l.t(
-            'Alama za ${r.name} si sahihi',
-            'Invalid mark for ${r.name}',
-          ),
+          l.t('Alama za ${r.name} si sahihi', 'Invalid mark for ${r.name}'),
           error: true,
         );
         return;
@@ -914,14 +911,22 @@ class _TeacherSubjectResultsScreenState
       return;
     }
 
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi matokeo haya?',
+      en: 'Save these results?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final res = await context.read<TeacherApi>().saveSubjectResults(
-            classSubjectId: csId,
-            examId: examId,
-            componentId: asInt(_paper?['componentID'] ?? _paper?['id']),
-            results: out,
-          );
+        classSubjectId: csId,
+        examId: examId,
+        componentId: asInt(_paper?['componentID'] ?? _paper?['id']),
+        results: out,
+      );
       if (!mounted) return;
       showAppToast(
         context,
@@ -962,9 +967,7 @@ class _TeacherSubjectResultsScreenState
         onAction: _bootstrap,
       );
     } else if (_subjects.isEmpty) {
-      body = AppEmptyState(
-        title: l.t('Hakuna masomo', 'No subjects'),
-      );
+      body = AppEmptyState(title: l.t('Hakuna masomo', 'No subjects'));
     } else {
       body = Column(
         children: [
@@ -1042,7 +1045,10 @@ class _TeacherSubjectResultsScreenState
                     onChanged: (v) => setState(() => _query = v),
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: l.t('Tafuta mwanafunzi\u2026', 'Search student\u2026'),
+                      hintText: l.t(
+                        'Tafuta mwanafunzi\u2026',
+                        'Search student\u2026',
+                      ),
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _query.isEmpty
                           ? null
@@ -1092,58 +1098,57 @@ class _TeacherSubjectResultsScreenState
                       _viewMode
                           ? 'Baada ya kuchagua, matokeo yataonekana.'
                           : _editMode
-                              ? 'Baada ya kuchagua, alama zilizopo zitapakia.'
-                              : 'Baada ya kuchagua, wanafunzi watapakia.',
+                          ? 'Baada ya kuchagua, alama zilizopo zitapakia.'
+                          : 'Baada ya kuchagua, wanafunzi watapakia.',
                       _viewMode
                           ? 'Results appear after you pick an exam.'
                           : _editMode
-                              ? 'Existing marks load after you pick an exam.'
-                              : 'Students load after you pick an exam.',
+                          ? 'Existing marks load after you pick an exam.'
+                          : 'Students load after you pick an exam.',
                     ),
                   )
                 : _loadingRows
-                    ? const SkeletonList()
-                    : filtered.isEmpty
-                        ? AppEmptyState(
-                            title: _rows.isEmpty
-                                ? l.t('Hakuna wanafunzi', 'No students')
-                                : l.t('Hakuna matokeo', 'No matches'),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
-                            itemCount: filtered.length + 1,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 10),
-                            itemBuilder: (context, i) {
-                              if (i == 0) {
-                                return Text(
-                                  _readOnly
-                                      ? l.t(
-                                          'Wanafunzi \u00B7 ${_rows.length}',
-                                          'Students \u00B7 ${_rows.length}',
-                                        )
-                                      : l.t(
-                                          'Wanafunzi \u00B7 $_enteredCount / ${_rows.length}',
-                                          'Students \u00B7 $_enteredCount / ${_rows.length}',
-                                        ),
-                                  style: TextStyle(
-                                    fontFamily: 'Century Gothic',
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: palette.muted,
-                                  ),
-                                );
-                              }
-                              final row = filtered[i - 1];
-                              return _StudentResultCard(
-                                row: row,
-                                readOnly: _readOnly,
-                                onMarksChanged: _readOnly
-                                    ? null
-                                    : (v) => _updateRowMarks(row, v),
-                              );
-                            },
+                ? const SkeletonList()
+                : filtered.isEmpty
+                ? AppEmptyState(
+                    title: _rows.isEmpty
+                        ? l.t('Hakuna wanafunzi', 'No students')
+                        : l.t('Hakuna matokeo', 'No matches'),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+                    itemCount: filtered.length + 1,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, i) {
+                      if (i == 0) {
+                        return Text(
+                          _readOnly
+                              ? l.t(
+                                  'Wanafunzi \u00B7 ${_rows.length}',
+                                  'Students \u00B7 ${_rows.length}',
+                                )
+                              : l.t(
+                                  'Wanafunzi \u00B7 $_enteredCount / ${_rows.length}',
+                                  'Students \u00B7 $_enteredCount / ${_rows.length}',
+                                ),
+                          style: TextStyle(
+                            fontFamily: 'Century Gothic',
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: palette.muted,
                           ),
+                        );
+                      }
+                      final row = filtered[i - 1];
+                      return _StudentResultCard(
+                        row: row,
+                        readOnly: _readOnly,
+                        onMarksChanged: _readOnly
+                            ? null
+                            : (v) => _updateRowMarks(row, v),
+                      );
+                    },
+                  ),
           ),
         ],
       );
@@ -1169,12 +1174,17 @@ class _TeacherSubjectResultsScreenState
             IconButton(
               tooltip: l.t('PDF', 'PDF'),
               onPressed: _loadingRows ? null : _downloadPdf,
-              icon: const Icon(Icons.picture_as_pdf_rounded, color: Colors.white),
+              icon: const Icon(
+                Icons.picture_as_pdf_rounded,
+                color: Colors.white,
+              ),
             )
           else ...[
             IconButton(
               tooltip: l.t('Template', 'Template'),
-              onPressed: _saving || _loadingRows ? null : _downloadExcelTemplate,
+              onPressed: _saving || _loadingRows
+                  ? null
+                  : _downloadExcelTemplate,
               icon: const Icon(Icons.download_rounded, color: Colors.white),
             ),
             IconButton(
@@ -1402,7 +1412,8 @@ class _StudentResultCard extends StatelessWidget {
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: BorderSide(
-                          color: statusColor?.withValues(alpha: 0.4) ??
+                          color:
+                              statusColor?.withValues(alpha: 0.4) ??
                               palette.border,
                         ),
                       ),

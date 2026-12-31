@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/l10n/locale_provider.dart';
+import '../../../core/utils/relative_time.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_feedback.dart';
@@ -210,15 +211,22 @@ class _NoticesScreenState extends State<NoticesScreen> {
                             n['is_viewed'] == false || n['is_read'] == false;
                         final type = '${n['type'] ?? n['source'] ?? ''}';
                         final accent = _colorFor(type, isUnread);
-                        final student = '${n['student_name'] ?? ''}'.trim();
-                        final time =
-                            '${n['time_ago'] ?? n['created_at'] ?? ''}'.trim();
+                        final message =
+                            '${n['message'] ?? n['body'] ?? n['student_name'] ?? ''}'
+                                .trim();
+                        final time = relativeTime(
+                          n['created_at_raw'] ??
+                              n['created_at'] ??
+                              n['date'] ??
+                              n['time_ago'],
+                          swahili: locale.isSwahili,
+                        );
                         final palette = context.palette;
                         final ink = palette.isDark
                             ? palette.text
                             : Colors.black;
                         final sub = [
-                          if (student.isNotEmpty) student,
+                          if (message.isNotEmpty) message,
                           if (time.isNotEmpty) time,
                         ].join(' · ');
 
@@ -226,10 +234,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
                           color: palette.card,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: palette.border,
-                              width: 0.8,
-                            ),
+                            side: BorderSide(color: palette.border, width: 0.8),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(

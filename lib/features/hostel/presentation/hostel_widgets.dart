@@ -793,6 +793,7 @@ Future<String?> showReportSickSheet(
         AppSheetField(
           label: '${l.t('Mwanafunzi', 'Student')} *',
           value: selectedStudentName,
+          error: FormSheetScope.errorFor(ctx, 'student'),
           placeholder: l.t('Chagua mwanafunzi…', 'Select student…'),
           icon: Icons.person_search_rounded,
           onTap: () async {
@@ -823,6 +824,7 @@ Future<String?> showReportSickSheet(
         BoardTextField(
           label: '${l.t('Dalili', 'Symptoms')} *',
           controller: symptoms,
+          errorKey: 'symptoms',
           hint: l.t('Mfano: Homa kali, maumivu ya kichwa', 'e.g. High fever'),
         ),
         _ChoiceRow(
@@ -862,11 +864,13 @@ Future<String?> showReportSickSheet(
         if (selectedStudentId == null) {
           throw FormError(
             l.t('Chagua mwanafunzi kwanza', 'Please select a student'),
+            field: 'student',
           );
         }
         if (symptoms.text.trim().isEmpty) {
           throw FormError(
             l.t('Dalili zinahitajika', 'Symptoms are required'),
+            field: 'symptoms',
           );
         }
         final res = await api.reportSick(

@@ -98,9 +98,7 @@ Widget _tableRow(
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(
-      border: last
-          ? null
-          : Border(bottom: BorderSide(color: palette.border)),
+      border: last ? null : Border(bottom: BorderSide(color: palette.border)),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,7 +137,10 @@ Widget _tableCard(
   required List<(String, String)> rows,
   Widget? trailing,
 }) {
-  final visible = [for (final r in rows) if (r.$2.isNotEmpty) r];
+  final visible = [
+    for (final r in rows)
+      if (r.$2.isNotEmpty) r,
+  ];
   if (visible.isEmpty && trailing == null) return const SizedBox.shrink();
   final palette = context.palette;
   return Container(
@@ -201,9 +202,7 @@ Widget _sectionLabel(BuildContext context, String title) {
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
-          child: Container(height: 1, color: palette.border),
-        ),
+        Expanded(child: Container(height: 1, color: palette.border)),
       ],
     ),
   );
@@ -279,9 +278,9 @@ class _TeacherMyClassStudentDetailScreenState
       _error = null;
     });
     try {
-      final res = await context
-          .read<TeacherApi>()
-          .myClassStudentDetail(widget.studentId);
+      final res = await context.read<TeacherApi>().myClassStudentDetail(
+        widget.studentId,
+      );
       if (!mounted) return;
       final data = _asMap(res['data'] ?? res);
       final student = _asMap(data['student']);
@@ -293,8 +292,8 @@ class _TeacherMyClassStudentDetailScreenState
       if (years.isEmpty) {
         try {
           final hub = await context.read<TeacherApi>().myClassStudentAcademic(
-                widget.studentId,
-              );
+            widget.studentId,
+          );
           if (!mounted) return;
           final hubData = _asMap(hub['data'] ?? hub);
           final hubAcad = _asMap(hubData['academic'] ?? hubData);
@@ -313,7 +312,8 @@ class _TeacherMyClassStudentDetailScreenState
               y['id'] ??
               y['year_id'],
         );
-        final active = y['is_active'] == true ||
+        final active =
+            y['is_active'] == true ||
             y['active'] == true ||
             y['selected'] == true ||
             (selected != null && id == selected);
@@ -507,13 +507,10 @@ class _TeacherMyClassStudentDetailScreenState
     });
     try {
       final res = await context.read<TeacherApi>().myClassStudentAcademic(
-            widget.studentId,
-            path: 'subclasses',
-            query: {
-              'academic_year_id': _yearId,
-              'class_id': classId,
-            },
-          );
+        widget.studentId,
+        path: 'subclasses',
+        query: {'academic_year_id': _yearId, 'class_id': classId},
+      );
       if (!mounted) return;
       final data = _asMap(res['data'] ?? res);
       setState(() {
@@ -620,14 +617,10 @@ class _TeacherMyClassStudentDetailScreenState
     });
     try {
       final res = await context.read<TeacherApi>().myClassStudentAcademic(
-            widget.studentId,
-            path: 'exam-results',
-            query: {
-              'academic_year_id': _yearId,
-              'exam_id': id,
-              'term': _termKey,
-            },
-          );
+        widget.studentId,
+        path: 'exam-results',
+        query: {'academic_year_id': _yearId, 'exam_id': id, 'term': _termKey},
+      );
       if (!mounted) return;
       setState(() {
         _examResults = _asMap(res['data'] ?? res);
@@ -643,18 +636,19 @@ class _TeacherMyClassStudentDetailScreenState
   Future<void> _downloadAcademic(String path, String filename) async {
     if (_yearId == null) return;
     final l = context.read<LocaleProvider>();
-    showAppToast(context, l.t('Inapakua…', 'Downloading…'));
+    showAppToast(context, l.t('Inapakua…', 'Downloading…'), animate: false);
     try {
-      final res =
-          await context.read<TeacherApi>().myClassStudentAcademicDownload(
-                widget.studentId,
-                path,
-                query: {
-                  'academic_year_id': _yearId,
-                  if (_termKey != null) 'term': _termKey,
-                  if (_examId != null) 'exam_id': _examId,
-                },
-              );
+      final res = await context
+          .read<TeacherApi>()
+          .myClassStudentAcademicDownload(
+            widget.studentId,
+            path,
+            query: {
+              'academic_year_id': _yearId,
+              if (_termKey != null) 'term': _termKey,
+              if (_examId != null) 'exam_id': _examId,
+            },
+          );
       if (!mounted) return;
       await openDownloadedBytes(context, res: res, filename: filename);
     } catch (e) {
@@ -732,11 +726,11 @@ class _TeacherMyClassStudentDetailScreenState
     );
   }
 
-  Widget _kvList(
-    List<(String, String)> rows, {
-    Widget? trailing,
-  }) {
-    final visible = [for (final r in rows) if (r.$2.isNotEmpty) r];
+  Widget _kvList(List<(String, String)> rows, {Widget? trailing}) {
+    final visible = [
+      for (final r in rows)
+        if (r.$2.isNotEmpty) r,
+    ];
     if (visible.isEmpty && trailing == null) {
       return const SizedBox.shrink();
     }
@@ -879,9 +873,12 @@ class _TeacherMyClassStudentDetailScreenState
                           _val(_student['admission_number']),
                         if (_val(_student['gender']).isNotEmpty)
                           _val(_student['gender']),
-                        if (_val(_student['status'] ?? _student['enrollment_status'])
-                            .isNotEmpty)
-                          _val(_student['status'] ?? _student['enrollment_status']),
+                        if (_val(
+                          _student['status'] ?? _student['enrollment_status'],
+                        ).isNotEmpty)
+                          _val(
+                            _student['status'] ?? _student['enrollment_status'],
+                          ),
                       ].join(' · '),
                       style: TextStyle(
                         fontFamily: 'Century Gothic',
@@ -899,10 +896,14 @@ class _TeacherMyClassStudentDetailScreenState
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: (healthAlert ? AppColors.error : _green).withValues(alpha: 0.1),
+            color: (healthAlert ? AppColors.error : _green).withValues(
+              alpha: 0.1,
+            ),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: (healthAlert ? AppColors.error : _green).withValues(alpha: 0.25),
+              color: (healthAlert ? AppColors.error : _green).withValues(
+                alpha: 0.25,
+              ),
             ),
           ),
           child: Column(
@@ -991,8 +992,14 @@ class _TeacherMyClassStudentDetailScreenState
                 l.t('Hali', 'Status'),
                 _val(_student['status'] ?? _student['enrollment_status']),
               ),
-              (l.t('Tarehe ya kuzaliwa', 'Date of birth'), _val(_student['date_of_birth'])),
-              (l.t('Tarehe ya kujiunga', 'Admission date'), _val(_student['admission_date'])),
+              (
+                l.t('Tarehe ya kuzaliwa', 'Date of birth'),
+                _val(_student['date_of_birth']),
+              ),
+              (
+                l.t('Tarehe ya kujiunga', 'Admission date'),
+                _val(_student['admission_date']),
+              ),
               (
                 l.t('Darasa', 'Class'),
                 _val(
@@ -1037,16 +1044,16 @@ class _TeacherMyClassStudentDetailScreenState
                 _truthy(_student['has_disability']) ||
                         _truthy(_student['is_disabled'])
                     ? (_val(_student['disability_details']).isEmpty
-                        ? 'Yes'
-                        : _val(_student['disability_details']))
+                          ? 'Yes'
+                          : _val(_student['disability_details']))
                     : 'No',
               ),
               (
                 l.t('Ugonjwa sugu', 'Chronic illness'),
                 _truthy(_student['has_chronic_illness'])
                     ? (_val(_student['chronic_illness_details']).isEmpty
-                        ? 'Yes'
-                        : _val(_student['chronic_illness_details']))
+                          ? 'Yes'
+                          : _val(_student['chronic_illness_details']))
                     : 'No',
               ),
               (
@@ -1057,8 +1064,8 @@ class _TeacherMyClassStudentDetailScreenState
                 l.t('Mzio', 'Allergies'),
                 _truthy(_student['has_allergies'])
                     ? (_val(_student['allergies_details']).isEmpty
-                        ? 'Yes'
-                        : _val(_student['allergies_details']))
+                          ? 'Yes'
+                          : _val(_student['allergies_details']))
                     : 'No',
               ),
             ],
@@ -1081,18 +1088,12 @@ class _TeacherMyClassStudentDetailScreenState
             context,
             title: l.t('Dharura', 'Emergency contact'),
             rows: [
-              (
-                l.t('Jina', 'Name'),
-                _val(_student['emergency_contact_name']),
-              ),
+              (l.t('Jina', 'Name'), _val(_student['emergency_contact_name'])),
               (
                 l.t('Uhusiano', 'Relationship'),
                 _val(_student['emergency_contact_relationship']),
               ),
-              (
-                l.t('Simu', 'Phone'),
-                _val(_student['emergency_contact_phone']),
-              ),
+              (l.t('Simu', 'Phone'), _val(_student['emergency_contact_phone'])),
             ],
           ),
           _tableCard(
@@ -1176,9 +1177,9 @@ class _TeacherMyClassStudentDetailScreenState
                               ) &&
                           _streams.isNotEmpty
                       ? _streams
-                          .map((e) => s(e['subclass_name'] ?? e['name']))
-                          .where((e) => e.isNotEmpty)
-                          .join(' · ')
+                            .map((e) => s(e['subclass_name'] ?? e['name']))
+                            .where((e) => e.isNotEmpty)
+                            .join(' · ')
                       : l.t('Gusa kuona mito', 'Tap for streams'),
                   style: TextStyle(
                     fontFamily: 'Century Gothic',
@@ -1384,12 +1385,7 @@ class _TeacherMyClassStudentDetailScreenState
                 child: _kvList([
                   ..._mapRows(
                     _debts,
-                    prefer: const [
-                      'total_debt',
-                      'balance',
-                      'amount',
-                      'status',
-                    ],
+                    prefer: const ['total_debt', 'balance', 'amount', 'status'],
                   ),
                   ..._listTableRows(
                     _asList(_debts?['debts'] ?? _debts?['items']),
@@ -1471,10 +1467,7 @@ class _TeacherMyClassStudentDetailScreenState
 class TeacherMyClassStudentEditScreen extends StatefulWidget {
   final int studentId;
 
-  const TeacherMyClassStudentEditScreen({
-    super.key,
-    required this.studentId,
-  });
+  const TeacherMyClassStudentEditScreen({super.key, required this.studentId});
 
   @override
   State<TeacherMyClassStudentEditScreen> createState() =>
@@ -1555,7 +1548,8 @@ class _TeacherMyClassStudentEditScreenState
     return '${_phoneCountry.dialCode}$local';
   }
 
-  String _fieldKey(Map<String, dynamic> f) => s(f['key'] ?? f['name'] ?? f['id']);
+  String _fieldKey(Map<String, dynamic> f) =>
+      s(f['key'] ?? f['name'] ?? f['id']);
 
   String _fieldLabel(Map<String, dynamic> f) {
     final key = _fieldKey(f);
@@ -1655,8 +1649,9 @@ class _TeacherMyClassStudentEditScreenState
       _error = null;
     });
     try {
-      final res =
-          await context.read<TeacherApi>().myClassStudentEdit(widget.studentId);
+      final res = await context.read<TeacherApi>().myClassStudentEdit(
+        widget.studentId,
+      );
       if (!mounted) return;
       final data = _asMap(res['data'] ?? res);
       final student = _asMap(data['student']);
@@ -1766,6 +1761,14 @@ class _TeacherMyClassStudentEditScreenState
       }
     }
 
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi taarifa za mwanafunzi?',
+      en: 'Save student details?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final fields = <String, Object?>{
@@ -1781,9 +1784,9 @@ class _TeacherMyClassStudentEditScreenState
         files.add(await http.MultipartFile.fromPath('photo', _photoPath!));
       }
       final res = await context.read<TeacherApi>().myClassUpdateStudent(
-            fields,
-            files: files,
-          );
+        fields,
+        files: files,
+      );
       if (!mounted) return;
       showAppToast(
         context,
@@ -1810,8 +1813,8 @@ class _TeacherMyClassStudentEditScreenState
       placeholder: l.t('Chagua', 'Choose'),
       onTap: () async {
         final now = DateTime.now();
-        final initial = DateTime.tryParse(_choices[key] ?? '') ??
-            DateTime(now.year - 10);
+        final initial =
+            DateTime.tryParse(_choices[key] ?? '') ?? DateTime(now.year - 10);
         final d = await showDatePicker(
           context: context,
           initialDate: initial,
@@ -1927,7 +1930,10 @@ class _TeacherMyClassStudentEditScreenState
 
   Widget _buildOne(Map<String, dynamic> f) {
     final key = _fieldKey(f);
-    if (key.isEmpty || key == 'studentID' || key == 'photo' || key == 'photo_url') {
+    if (key.isEmpty ||
+        key == 'studentID' ||
+        key == 'photo' ||
+        key == 'photo_url') {
       return const SizedBox.shrink();
     }
     final type = _fieldType(f);
@@ -1952,8 +1958,7 @@ class _TeacherMyClassStudentEditScreenState
 
   List<String>? _pairMate(String key, Set<String> available) {
     for (final pair in _pairGroups) {
-      if (pair.contains(key) &&
-          pair.every(available.contains)) {
+      if (pair.contains(key) && pair.every(available.contains)) {
         return pair;
       }
     }
@@ -1963,8 +1968,7 @@ class _TeacherMyClassStudentEditScreenState
   Widget _healthFlags(List<Map<String, dynamic>> fields) {
     final flags = [
       for (final f in fields)
-        if (_fieldType(f) == 'checkbox' ||
-            _checkboxKeys.contains(_fieldKey(f)))
+        if (_fieldType(f) == 'checkbox' || _checkboxKeys.contains(_fieldKey(f)))
           f,
     ];
     if (flags.isEmpty) return const SizedBox.shrink();
@@ -2162,11 +2166,7 @@ class _TeacherMyClassStudentEditScreenState
             'label': 'Relationship',
             'type': 'text',
           },
-          {
-            'key': 'emergency_contact_phone',
-            'label': 'Phone',
-            'type': 'text',
-          },
+          {'key': 'emergency_contact_phone', 'label': 'Phone', 'type': 'text'},
         ],
       },
       {
@@ -2265,10 +2265,12 @@ class _TeacherMyClassStudentEditScreenState
           f,
     ];
     if (leftoverFlags.isNotEmpty) {
-      widgets.add(Padding(
-        padding: const EdgeInsets.only(top: 4, bottom: 6),
-        child: _healthFlags(leftoverFlags),
-      ));
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 6),
+          child: _healthFlags(leftoverFlags),
+        ),
+      );
     }
 
     return widgets;

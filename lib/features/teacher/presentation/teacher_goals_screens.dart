@@ -11,6 +11,7 @@ import '../../../core/widgets/app_picker_sheet.dart';
 import '../../../core/widgets/app_screen_scaffold.dart';
 import '../../../core/widgets/app_sheet_field.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../auth/data/auth_provider.dart';
 import '../../board/presentation/board_widgets.dart';
 import '../data/teacher_api.dart';
 import '../data/teacher_provider.dart';
@@ -28,12 +29,32 @@ String _formatGoalDeadline(String raw, LocaleProvider l) {
   final parsed = DateTime.tryParse(t);
   if (parsed == null) return t;
   const monthsEn = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   const monthsSw = [
-    'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mac',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
   final m = l.isSwahili
       ? monthsSw[parsed.month - 1]
@@ -93,7 +114,11 @@ Widget _compactRow({
           ),
           ?trailing,
           if (onTap != null)
-            const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textHint),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppColors.textHint,
+            ),
         ],
       ),
     ),
@@ -170,11 +195,12 @@ class _TeacherGoalsHubScreenState extends State<TeacherGoalsHubScreen>
         label: l.t('SGPM', 'SGPM'),
         page: const TeacherSgpmScreen(embedded: true),
       ),
-      (
-        key: 'score',
-        label: l.t('Alama', 'Score'),
-        page: const TeacherScorecardScreen(embedded: true),
-      ),
+      if (teacher.hasScorecard)
+        (
+          key: 'score',
+          label: l.t('Alama', 'Score'),
+          page: const TeacherScorecardScreen(embedded: true),
+        ),
     ];
     _tabs?.dispose();
     _tabs = TabController(length: pages.length, vsync: this);
@@ -265,8 +291,9 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
       if (!mounted) return;
       if (res['success'] == false) {
         final code = s(res['error_code'] ?? res['code']);
-        final msg =
-            s(res['message']).isEmpty ? s(res['error']) : s(res['message']);
+        final msg = s(res['message']).isEmpty
+            ? s(res['error'])
+            : s(res['message']);
         if (code == 'no_direct_goals') {
           setState(() {
             _data = {'tasks': <dynamic>[], 'title': widget.fallbackTitle};
@@ -291,7 +318,8 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
       if (!mounted) return;
       final code = e is ApiException ? e.code : null;
       final msg = e is FormError ? e.message : friendlyError(e);
-      final noDirect = code == 'no_direct_goals' ||
+      final noDirect =
+          code == 'no_direct_goals' ||
           msg.toLowerCase().contains('no direct goals');
       setState(() {
         _loading = false;
@@ -330,17 +358,21 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
       final existingData = asMap(existingRes['data'] ?? existingRes);
       final existingTasks = asMaps(existingData['member_tasks']);
       final parentWeight =
-          asInt(existingData['parent_task'] is Map
-                  ? asMap(existingData['parent_task'])['weight']
-                  : null) ??
-              asInt(task['weight']) ??
-              0;
-      final used = asInt(existingData['total_assigned_weight']) ??
+          asInt(
+            existingData['parent_task'] is Map
+                ? asMap(existingData['parent_task'])['weight']
+                : null,
+          ) ??
+          asInt(task['weight']) ??
+          0;
+      final used =
+          asInt(existingData['total_assigned_weight']) ??
           existingTasks.fold<int>(
             0,
             (sum, e) => sum + (asInt(e['weight']) ?? 0),
           );
-      final remaining = asInt(existingData['remaining_weight']) ??
+      final remaining =
+          asInt(existingData['remaining_weight']) ??
           (parentWeight - used).clamp(0, parentWeight);
       if (remaining <= 0) {
         showAppToast(
@@ -454,24 +486,18 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
     if (widget.isTeam) {
       final id = asInt(task['id']);
       if (id == null) return;
-      context.push(
-        '/teacher/goals/team/$id',
-        extra: task,
-      );
+      context.push('/teacher/goals/team/$id', extra: task);
       return;
     }
-    context.push(
-      '/teacher/goals/task',
-      extra: task,
-    );
+    context.push('/teacher/goals/task', extra: task);
   }
 
   /// Simple action chooser (no search) — only permitted actions.
   Future<void> _pickTeamAction(Map<String, dynamic> task) async {
     final l = context.read<LocaleProvider>();
     final canDelegate = task['can_delegate'] != false;
-    final canProgress = task['can_view_progress'] != false &&
-        task['can_progress'] != false;
+    final canProgress =
+        task['can_view_progress'] != false && task['can_progress'] != false;
     final actions = <({String id, String label, IconData icon, Color color})>[
       if (canDelegate)
         (
@@ -523,8 +549,8 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
       if (!widget.isTeam) return true;
       // Hide team cards the user cannot act on at all.
       final canDelegate = t['can_delegate'] != false;
-      final canProgress = t['can_view_progress'] != false &&
-          t['can_progress'] != false;
+      final canProgress =
+          t['can_view_progress'] != false && t['can_progress'] != false;
       return canDelegate || canProgress;
     }).toList();
     final palette = context.palette;
@@ -534,8 +560,8 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
       for (final t in tasks)
         if (s(t['goal_name']).isNotEmpty) s(t['goal_name']),
     }.toList();
-    final showHeader = widget.isTeam &&
-        (deptName.isNotEmpty || goalNames.isNotEmpty);
+    final showHeader =
+        widget.isTeam && (deptName.isNotEmpty || goalNames.isNotEmpty);
 
     Widget body;
     if (_loading && _data == null) {
@@ -557,21 +583,20 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
                     AppEmptyState(
-                      title: _error ??
-                          l.t('Hakuna kazi', 'No tasks'),
+                      title: _error ?? l.t('Hakuna kazi', 'No tasks'),
                       subtitle: _error != null
                           ? null
                           : widget.isTeam
-                              ? l.t(
-                                  'Malengo ya idara yataonekana hapa.',
-                                  'Department team goals will appear here.',
-                                )
-                              : _isDirectPath
-                                  ? l.t(
-                                      'Malengo yatakayoekwa kwako yataonekana hapa.',
-                                      'Tasks assigned to you will appear here.',
-                                    )
-                                  : null,
+                          ? l.t(
+                              'Malengo ya idara yataonekana hapa.',
+                              'Department team goals will appear here.',
+                            )
+                          : _isDirectPath
+                          ? l.t(
+                              'Malengo yatakayoekwa kwako yataonekana hapa.',
+                              'Tasks assigned to you will appear here.',
+                            )
+                          : null,
                     ),
                   ],
                 )
@@ -646,14 +671,17 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
                       );
                     }
                     final t = tasks[showHeader ? i - 1 : i];
-                    final isDirect = t['is_direct'] == true ||
-                        s(t['source']) == 'direct';
+                    final isDirect =
+                        t['is_direct'] == true || s(t['source']) == 'direct';
                     final status = s(t['status']).isEmpty
                         ? l.t('Inasubiri', 'Pending')
                         : s(t['status']);
                     final statusColor = _sgpmStatusColor(status);
-                    final progressVal = double.tryParse('${t['progress'] ?? ''}');
-                    final showProgress = widget.isTeam || _isDirectPath || isDirect;
+                    final progressVal = double.tryParse(
+                      '${t['progress'] ?? ''}',
+                    );
+                    final showProgress =
+                        widget.isTeam || _isDirectPath || isDirect;
                     final meta = widget.isTeam
                         ? [
                             if (t['weight'] != null)
@@ -685,8 +713,10 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
                                 '${t['subtask_count']} subtasks',
                               ),
                             if (!showProgress &&
-                                _formatGoalDeadline(s(t['deadline']), l)
-                                    .isNotEmpty)
+                                _formatGoalDeadline(
+                                  s(t['deadline']),
+                                  l,
+                                ).isNotEmpty)
                               _formatGoalDeadline(s(t['deadline']), l),
                           ].join(' · ');
 
@@ -694,8 +724,8 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
                       leadingIcon: widget.isTeam
                           ? Icons.groups_rounded
                           : (isDirect
-                              ? Icons.flag_circle_rounded
-                              : Icons.flag_rounded),
+                                ? Icons.flag_circle_rounded
+                                : Icons.flag_rounded),
                       leadingColor: widget.isTeam
                           ? _blue
                           : (isDirect ? _teal : AppColors.primary),
@@ -707,9 +737,8 @@ class _TeacherGoalsListScreenState extends State<TeacherGoalsListScreen> {
                       statusColor: statusColor,
                       statusIcon: _sgpmStatusIcon(status),
                       progress: showProgress ? progressVal : null,
-                      onTap: () => widget.isTeam
-                          ? _pickTeamAction(t)
-                          : _openTask(t),
+                      onTap: () =>
+                          widget.isTeam ? _pickTeamAction(t) : _openTask(t),
                       trailing: widget.isTeam
                           ? IconButton(
                               onPressed: () => _pickTeamAction(t),
@@ -788,9 +817,7 @@ class _TeacherGoalTaskScreenState extends State<TeacherGoalTaskScreen> {
         final qIdx = rawPath.indexOf('?');
         var path = qIdx >= 0 ? rawPath.substring(0, qIdx) : rawPath;
         if (!path.startsWith('/')) path = '/$path';
-        final query = <String, Object?>{
-          'is_direct': _isDirect ? 1 : 0,
-        };
+        final query = <String, Object?>{'is_direct': _isDirect ? 1 : 0};
         if (qIdx >= 0) {
           for (final part in rawPath.substring(qIdx + 1).split('&')) {
             final kv = part.split('=');
@@ -810,9 +837,7 @@ class _TeacherGoalTaskScreenState extends State<TeacherGoalTaskScreen> {
       final data = res['data'] ?? res;
       setState(() {
         _subtasks = asMaps(
-          data is Map
-              ? (data['subtasks'] ?? data['items'] ?? data)
-              : data,
+          data is Map ? (data['subtasks'] ?? data['items'] ?? data) : data,
         );
         _loading = false;
         _error = null;
@@ -970,10 +995,7 @@ class _TeacherGoalTaskScreenState extends State<TeacherGoalTaskScreen> {
         ),
     ];
     if (actions.isEmpty) {
-      showAppToast(
-        context,
-        l.t('Hakuna kitendo sasa', 'No actions available'),
-      );
+      showAppToast(context, l.t('Hakuna kitendo sasa', 'No actions available'), animate: false);
       return;
     }
     if (actions.length == 1) {
@@ -1005,8 +1027,7 @@ class _TeacherGoalTaskScreenState extends State<TeacherGoalTaskScreen> {
     final canAdd = _isDirect
         ? widget.task['can_add_subtasks'] == true
         : widget.task['can_add_subtasks'] != false;
-    final progressVal =
-        double.tryParse('${widget.task['progress'] ?? ''}');
+    final progressVal = double.tryParse('${widget.task['progress'] ?? ''}');
 
     return AppScreenScaffold(
       title: title,
@@ -1078,10 +1099,7 @@ class _TeacherGoalTaskScreenState extends State<TeacherGoalTaskScreen> {
                           ),
                           if (progressVal != null) ...[
                             const SizedBox(height: 12),
-                            _GoalsProgressBar(
-                              percent: progressVal,
-                              height: 12,
-                            ),
+                            _GoalsProgressBar(percent: progressVal, height: 12),
                           ],
                         ],
                       ),
@@ -1112,9 +1130,7 @@ class _TeacherGoalTaskScreenState extends State<TeacherGoalTaskScreen> {
                                   Icons.subdirectory_arrow_right_rounded,
                               leadingColor: _blue,
                               title: s(
-                                st['subtask_name'] ??
-                                    st['title'] ??
-                                    st['name'],
+                                st['subtask_name'] ?? st['title'] ?? st['name'],
                               ),
                               subtitle: [
                                 if (st['weight'] != null ||
@@ -1155,11 +1171,7 @@ class _TeacherGoalTaskScreenState extends State<TeacherGoalTaskScreen> {
 class TeacherTeamProgressScreen extends StatefulWidget {
   final int taskId;
   final Map<String, dynamic>? seed;
-  const TeacherTeamProgressScreen({
-    super.key,
-    required this.taskId,
-    this.seed,
-  });
+  const TeacherTeamProgressScreen({super.key, required this.taskId, this.seed});
 
   @override
   State<TeacherTeamProgressScreen> createState() =>
@@ -1228,7 +1240,7 @@ class _TeacherTeamProgressScreenState extends State<TeacherTeamProgressScreen> {
           .toList();
       final pool = pending.isEmpty ? list : pending;
       if (pool.isEmpty) {
-        showAppToast(context, l.t('Hakuna ya kukagua', 'Nothing to review'));
+        showAppToast(context, l.t('Hakuna ya kukagua', 'Nothing to review'), animate: false);
         return;
       }
       final pick = await pickFromSheet(
@@ -1284,9 +1296,7 @@ class _TeacherTeamProgressScreenState extends State<TeacherTeamProgressScreen> {
           context,
           title: l.t('Alama', 'Marks'),
           submit: l.t('Idhinisha', 'Approve'),
-          fields: [
-            FSpec('marks', l.t('Alama', 'Marks'), type: FType.number),
-          ],
+          fields: [FSpec('marks', l.t('Alama', 'Marks'), type: FType.number)],
           onSubmit: (v, _) async => s(v['marks']),
         );
         if (marks == null) return;
@@ -1407,17 +1417,16 @@ class _TeacherTeamProgressScreenState extends State<TeacherTeamProgressScreen> {
                       for (final m in members) ...[
                         Builder(
                           builder: (_) {
-                            final mid =
-                                asInt(m['id'] ?? m['member_task_id']);
+                            final mid = asInt(m['id'] ?? m['member_task_id']);
                             final pending =
                                 asInt(m['pending_review_count']) ?? 0;
                             final mStatus = s(m['status']).isEmpty
                                 ? (pending > 0
-                                    ? l.t(
-                                        'Inasubiri ukaguzi',
-                                        'Pending review',
-                                      )
-                                    : l.t('Inaendelea', 'In progress'))
+                                      ? l.t(
+                                          'Inasubiri ukaguzi',
+                                          'Pending review',
+                                        )
+                                      : l.t('Inaendelea', 'In progress'))
                                 : s(m['status']);
                             final mColor = pending > 0
                                 ? _orange
@@ -1426,9 +1435,7 @@ class _TeacherTeamProgressScreenState extends State<TeacherTeamProgressScreen> {
                               leadingIcon: Icons.person_rounded,
                               leadingColor: _blue,
                               title: s(
-                                m['member_name'] ??
-                                    m['name'] ??
-                                    m['task_name'],
+                                m['member_name'] ?? m['name'] ?? m['task_name'],
                               ),
                               subtitle: [
                                 if (s(m['task_name']).isNotEmpty &&
@@ -1439,13 +1446,9 @@ class _TeacherTeamProgressScreenState extends State<TeacherTeamProgressScreen> {
                                     'Uzito ${m['weight']}',
                                     'Weight ${m['weight']}',
                                   ),
-                                if (m['progress'] != null)
-                                  '${m['progress']}%',
+                                if (m['progress'] != null) '${m['progress']}%',
                                 if (pending > 0)
-                                  l.t(
-                                    'Inasubiri $pending',
-                                    '$pending pending',
-                                  ),
+                                  l.t('Inasubiri $pending', '$pending pending'),
                               ].join(' · '),
                               statusText: mStatus,
                               statusColor: mColor,
@@ -1460,6 +1463,7 @@ class _TeacherTeamProgressScreenState extends State<TeacherTeamProgressScreen> {
                                       'Hakuna ya kukagua sasa',
                                       'Nothing to review right now',
                                     ),
+                                    animate: false,
                                   );
                                   return;
                                 }
@@ -1520,8 +1524,8 @@ IconData _sgpmStatusIcon(String status) {
 Future<String?> _goalsActionChooser({
   required BuildContext context,
   required String title,
-  required List<
-      ({String id, String label, IconData icon, Color color})> actions,
+  required List<({String id, String label, IconData icon, Color color})>
+  actions,
 }) {
   if (actions.isEmpty) return Future.value(null);
   return showModalBottomSheet<String>(
@@ -1565,8 +1569,7 @@ Future<String?> _goalsActionChooser({
             ),
             Divider(height: 1, color: palette.border),
             for (var i = 0; i < actions.length; i++) ...[
-              if (i > 0)
-                Divider(height: 1, indent: 56, color: palette.border),
+              if (i > 0) Divider(height: 1, indent: 56, color: palette.border),
               ListTile(
                 leading: Icon(actions[i].icon, color: actions[i].color),
                 title: Text(
@@ -1926,6 +1929,14 @@ class _TeacherSgpmScreenState extends State<TeacherSgpmScreen> {
   }
 
   Future<void> _assign() async {
+    if (!await confirmAction(
+      context,
+      sw: 'Kabidhi kazi hii?',
+      en: 'Assign this task?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     final api = context.read<TeacherApi>();
     final plans = asMaps(_data?['action_plans']);
@@ -2121,7 +2132,8 @@ class _TeacherSgpmScreenState extends State<TeacherSgpmScreen> {
           'title': s(v['title']),
           'weight_percentage': int.tryParse(s(v['weight_percentage'])) ?? 1,
           'due_date': s(v['due_date']),
-          if (s(v['description']).isNotEmpty) 'description': s(v['description']),
+          if (s(v['description']).isNotEmpty)
+            'description': s(v['description']),
         });
         return resultMessage(res, l.t('Imeongezwa', 'Added'));
       },
@@ -2204,10 +2216,7 @@ class _TeacherSgpmScreenState extends State<TeacherSgpmScreen> {
         final reason = s(v['hod_comments']);
         final res = await context.read<TeacherApi>().send(
           '/sgpm/subtasks/$id/reject',
-          {
-            'hod_comments': reason,
-            'reason': reason,
-          },
+          {'hod_comments': reason, 'reason': reason},
         );
         return resultMessage(res, l.t('Imekataliwa', 'Rejected'));
       },
@@ -2246,8 +2255,7 @@ class _TeacherSgpmScreenState extends State<TeacherSgpmScreen> {
       if (task['weight'] != null)
         (l.t('Uzito', 'Weight'), '${task['weight']}%', null),
       if (score != null) (l.t('Alama', 'Score'), '$score', _green),
-      if (progress != null)
-        (l.t('Maendeleo', 'Progress'), '$progress%', _teal),
+      if (progress != null) (l.t('Maendeleo', 'Progress'), '$progress%', _teal),
     ];
 
     showModalBottomSheet<void>(
@@ -2418,7 +2426,10 @@ class _TeacherSgpmScreenState extends State<TeacherSgpmScreen> {
                           const SizedBox(height: 6),
                           if (subs.isEmpty)
                             Text(
-                              l.t('Hakuna kazi ndogo bado.', 'No subtasks yet.'),
+                              l.t(
+                                'Hakuna kazi ndogo bado.',
+                                'No subtasks yet.',
+                              ),
                               style: TextStyle(
                                 fontFamily: 'Century Gothic',
                                 fontSize: 12.5,
@@ -2727,15 +2738,17 @@ class _TeacherSgpmScreenState extends State<TeacherSgpmScreen> {
     return AppScreenScaffold(
       title: title,
       actions: [
-        IconButton(
-          tooltip: l.t('Alama za utendaji', 'Scorecard'),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const TeacherScorecardScreen(),
+        if (!context.watch<AuthProvider>().isTeacher ||
+            context.watch<TeacherProvider>().hasScorecard)
+          IconButton(
+            tooltip: l.t('Alama za utendaji', 'Scorecard'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const TeacherScorecardScreen(),
+              ),
             ),
+            icon: const Icon(Icons.insights_rounded, color: Colors.white),
           ),
-          icon: const Icon(Icons.insights_rounded, color: Colors.white),
-        ),
       ],
       floatingActionButton: isHod
           ? FloatingActionButton.extended(
@@ -2961,7 +2974,10 @@ Color _standingColor(String standing, double? score) {
   if (t.contains('excell') || t.contains('good') || t.contains('outstand')) {
     return _green;
   }
-  if (t.contains('need') || t.contains('attent') || t.contains('low') || t.contains('poor')) {
+  if (t.contains('need') ||
+      t.contains('attent') ||
+      t.contains('low') ||
+      t.contains('poor')) {
     return _orange;
   }
   if (score != null) {
@@ -3027,7 +3043,11 @@ class _TeacherScorecardScreenState extends State<TeacherScorecardScreen> {
     final rows = <(String, String, Color?)>[
       if (status.isNotEmpty) (l.t('Hali', 'Status'), status, tone),
       if (t['total_score'] != null)
-        (l.t('Alama', 'Score'), _formatPercent(t['total_score']), AppColors.primary),
+        (
+          l.t('Alama', 'Score'),
+          _formatPercent(t['total_score']),
+          AppColors.primary,
+        ),
       if (t['weight'] != null)
         (l.t('Uzito', 'Weight'), '${t['weight']}%', null),
       if (s(t['due_date']).isNotEmpty)

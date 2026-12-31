@@ -165,7 +165,7 @@ class _TeacherFeedbackScreenState extends State<TeacherFeedbackScreen> {
         builder: (ctx) => _SendFeedbackSheet(initialType: _type),
       );
       if (result == null || !mounted) return;
-      showAppToast(context, l.t('Inatuma…', 'Sending…'));
+      showAppToast(context, l.t('Inatuma…', 'Sending…'), animate: false);
       final res = await context.read<TeacherApi>().sendTypedFeedback(
             type: result.$1,
             message: result.$2,

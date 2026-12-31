@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/locale_provider.dart';
+import '../../../core/utils/relative_time.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_feedback.dart';
@@ -22,6 +23,7 @@ import '../../../core/widgets/app_sheet_field.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../auth/data/auth_provider.dart';
 import '../data/academic_years.dart';
+import '../data/parent_alerts.dart';
 import '../data/parent_api.dart';
 import '../data/parent_provider.dart';
 
@@ -29,11 +31,7 @@ class ParentResultsScreen extends StatefulWidget {
   final bool report;
   final Map<String, dynamic>? initialOpen;
 
-  const ParentResultsScreen({
-    super.key,
-    this.report = false,
-    this.initialOpen,
-  });
+  const ParentResultsScreen({super.key, this.report = false, this.initialOpen});
 
   @override
   State<ParentResultsScreen> createState() => _ParentResultsScreenState();
@@ -71,9 +69,10 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
     if (c == null) return '';
     final full = '${c['full_name'] ?? ''}'.trim();
     if (full.isNotEmpty) return full;
-    return ['${c['first_name'] ?? ''}'.trim(), '${c['last_name'] ?? ''}'.trim()]
-        .where((e) => e.isNotEmpty)
-        .join(' ');
+    return [
+      '${c['first_name'] ?? ''}'.trim(),
+      '${c['last_name'] ?? ''}'.trim(),
+    ].where((e) => e.isNotEmpty).join(' ');
   }
 
   String _childClass(Map<String, dynamic>? c) {
@@ -108,8 +107,16 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
     return direct.isNotEmpty ? direct : locale.t('Somo', 'Subject');
   }
 
-  String _cardKey(Map<String, dynamic> card) =>
-      '${card['studentID']}_${card['examID']}_${card['term']}_${card['academic_yearID'] ?? card['year']}';
+  Map<dynamic, dynamic> _openOf(Map<String, dynamic> card) =>
+      card['open'] is Map ? card['open'] as Map : const {};
+
+  String _studentIdOf(Map<String, dynamic> card) =>
+      '${_openOf(card)['student'] ?? card['studentID'] ?? ''}';
+
+  String _cardKey(Map<String, dynamic> card) {
+    final open = _openOf(card);
+    return '${_studentIdOf(card)}_${open['exam'] ?? card['examID']}_${open['term'] ?? card['term']}_${open['academic_yearID'] ?? card['academic_yearID'] ?? card['year']}';
+  }
 
   /// Published list title — prefer class/form + exam (e.g. Form One · Terminal Demo).
   String _publishedExamTitle(Map<String, dynamic> card, LocaleProvider locale) {
@@ -126,6 +133,101 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
       return exam;
     }
     return '$cls · $exam';
+  }
+
+  DateTime? _parseStamp(Map<String, dynamic> m) {
+    for (final key in const [
+      'published_at',
+      'publishedAt',
+      'result_published_at',
+      'results_published_at',
+      'published_date',
+      'created_at',
+      'updated_at',
+      'exam_date',
+      'date',
+    ]) {
+      final t = parseServerTime(m[key]);
+      if (t != null) return t;
+    }
+    return null;
+  }
+
+  int _termRank(String term) {
+    switch (term) {
+      case 'third_term':
+        return 3;
+      case 'second_term':
+        return 2;
+      case 'first_term':
+        return 1;
+      default:
+        return 0;
+    }
+  }
+
+  int _newestPublishedFirst(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final da = _parseStamp(a);
+    final db = _parseStamp(b);
+    if (da != null || db != null) {
+      return (db ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(
+        da ?? DateTime.fromMillisecondsSinceEpoch(0),
+      );
+    }
+    final ya = int.tryParse('${a['academic_yearID'] ?? a['year'] ?? 0}') ?? 0;
+    final yb = int.tryParse('${b['academic_yearID'] ?? b['year'] ?? 0}') ?? 0;
+    if (ya != yb) return yb.compareTo(ya);
+    final ta = _termRank('${a['term'] ?? ''}');
+    final tb = _termRank('${b['term'] ?? ''}');
+    if (ta != tb) return tb.compareTo(ta);
+    final ia =
+        int.tryParse('${a['examID'] ?? a['exam_id'] ?? a['id'] ?? 0}') ?? 0;
+    final ib =
+        int.tryParse('${b['examID'] ?? b['exam_id'] ?? b['id'] ?? 0}') ?? 0;
+    return ib.compareTo(ia);
+  }
+
+  List<Map<String, dynamic>> _newestFirst(List<Map<String, dynamic>> items) {
+    final copy = [...items];
+    final sid = '${_child?['studentID'] ?? ''}';
+    copy.sort((a, b) {
+      final byRecency = _newestPublishedFirst(a, b);
+      if (byRecency != 0) return byRecency;
+      if (sid.isEmpty) return 0;
+      final aMine = _studentIdOf(a) == sid ? 0 : 1;
+      final bMine = _studentIdOf(b) == sid ? 0 : 1;
+      return aMine.compareTo(bMine);
+    });
+    return copy;
+  }
+
+  Map<String, dynamic>? _latestPublishedCard(List<Map<String, dynamic>> cards) {
+    if (cards.isEmpty) return null;
+    final sid = '${_child?['studentID'] ?? ''}';
+    final mine = sid.isEmpty
+        ? cards
+        : cards.where((c) => _studentIdOf(c) == sid).toList();
+    final pool = mine.isNotEmpty ? mine : cards;
+    return _newestFirst(pool).first;
+  }
+
+  /// Opens a home-screen card only when that exam is released to the parent.
+  Map<String, dynamic>? _publishedSeed(Map<String, dynamic>? seed) {
+    if (seed == null || seed.isEmpty || _resultCards.isEmpty) return null;
+    final open = seed['open'] is Map ? seed['open'] as Map : seed;
+    final exam = '${open['exam'] ?? seed['exam'] ?? seed['examID'] ?? ''}'
+        .trim();
+    final student =
+        '${open['student'] ?? seed['student'] ?? seed['studentID'] ?? ''}'
+            .trim();
+    if (exam.isEmpty) return null;
+    for (final card in _resultCards) {
+      final sameExam = '${card['examID'] ?? ''}' == exam;
+      final sameStudent =
+          student.isEmpty || '${card['studentID'] ?? ''}' == student;
+      if (sameExam && sameStudent) return card;
+    }
+    return null;
   }
 
   @override
@@ -173,10 +275,7 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
 
   List<Map<String, dynamic>> _asCardList(dynamic raw) {
     if (raw is! List) return const [];
-    return raw
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    return raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
   }
 
   Future<void> _loadHub() async {
@@ -215,40 +314,15 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
       final rawCards = widget.report
           ? (data['report_cards'] ?? data['result_cards'])
           : data['result_cards'];
-      var hubCards = _asCardList(rawCards);
-
-      // If the API still returns one child only, merge hubs per student.
-      if (!widget.report) {
-        final kids = hubStudents.isNotEmpty
-            ? hubStudents
-            : (_students.isNotEmpty
-                  ? _students
-                  : context.read<AuthProvider>().children);
-        final seenStudents = {
-          for (final c in hubCards) '${c['studentID'] ?? ''}',
-        }..removeWhere((e) => e.isEmpty);
-        if (kids.length > 1 && seenStudents.length < kids.length) {
-          final byKey = <String, Map<String, dynamic>>{
-            for (final c in hubCards) _cardKey(c): c,
-          };
-          for (final st in kids) {
-            final sid = int.tryParse('${st['studentID'] ?? ''}');
-            if (sid == null) continue;
-            if (seenStudents.contains('$sid')) continue;
-            try {
-              final more = await api.resultsHub(studentId: sid);
-              final moreData =
-                  (more['data'] as Map?)?.cast<String, dynamic>() ?? more;
-              for (final c in _asCardList(moreData['result_cards'])) {
-                byKey[_cardKey(c)] = c;
-              }
-            } catch (_) {}
-          }
-          hubCards = byKey.values.toList();
-        }
-      }
-
+      // Without a student filter the hub already covers every child, so a
+      // child with no cards here simply has no published results.
       if (!mounted) return;
+      final hubCards = widget.report
+          ? _asCardList(rawCards)
+          : stampPublishTimes(
+              _asCardList(rawCards),
+              context.read<ParentProvider>().notifications,
+            );
       final selectedId = '${data['selected_studentID'] ?? ''}';
       Map<String, dynamic>? nextChild = _child;
       if (hubStudents.isNotEmpty) {
@@ -264,8 +338,8 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
         _child = nextChild;
         _years = hubYears;
         _year = selectedAcademicYear(hubYears);
-        _exams = hubExams;
-        _resultCards = hubCards;
+        _exams = _newestFirst(hubExams);
+        _resultCards = _newestFirst(hubCards);
         _loadingHub = false;
         _loadingYears = false;
       });
@@ -273,20 +347,14 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
         await _loadYears();
       }
       final seed = widget.initialOpen;
-      if (seed != null && seed.isNotEmpty && mounted) {
-        await _toggleResultCard(
-          {
-            ...seed,
-            if (seed['open'] is! Map) 'open': seed,
-          },
-          context.read<LocaleProvider>(),
-        );
-      } else if (!widget.report &&
-          mounted &&
-          hubCards.isNotEmpty &&
-          _expandedCardKey == null &&
-          !_showingFiltered) {
-        await _toggleResultCard(hubCards.first, context.read<LocaleProvider>());
+      final publishedSeed = _publishedSeed(seed);
+      if (publishedSeed != null && mounted) {
+        await _openResultCard(publishedSeed, context.read<LocaleProvider>());
+      } else if (!widget.report && mounted && _resultCards.isNotEmpty) {
+        final latest = _latestPublishedCard(_resultCards);
+        if (latest != null) {
+          await _openResultCard(latest, context.read<LocaleProvider>());
+        }
       }
     } catch (_) {
       if (!mounted) return;
@@ -340,13 +408,14 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
           res['exams'] ??
           ((res['data'] is Map) ? (res['data'] as Map)['exams'] : null);
       if (!mounted) return;
+      final exams = list is List
+          ? list.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList()
+          : const <Map<String, dynamic>>[];
+      final ordered = _newestFirst(exams);
+      if (!mounted) return;
       setState(() {
-        _exams = list is List
-            ? list
-                  .whereType<Map>()
-                  .map((e) => e.cast<String, dynamic>())
-                  .toList()
-            : const [];
+        _exams = ordered;
+        _exam = ordered.isEmpty ? null : ordered.first;
         _loadingExams = false;
       });
     } catch (e) {
@@ -367,17 +436,27 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
       setState(() => _expandedCardKey = null);
       return;
     }
+    await _openResultCard(card, locale);
+  }
 
+  Future<void> _openResultCard(
+    Map<String, dynamic> card,
+    LocaleProvider locale,
+  ) async {
+    final key = _cardKey(card);
     final open = card['open'] is Map
         ? (card['open'] as Map).cast<String, dynamic>()
         : const <String, dynamic>{};
     final studentId = '${open['student'] ?? card['studentID'] ?? ''}';
     final examId = '${open['exam'] ?? card['examID'] ?? ''}';
     final term = '${open['term'] ?? card['term'] ?? 'first_term'}';
-    final yearId = '${open['academic_yearID'] ?? card['academic_yearID'] ?? ''}';
+    final yearId =
+        '${open['academic_yearID'] ?? card['academic_yearID'] ?? ''}';
     final year = '${open['year'] ?? card['year'] ?? ''}';
 
-    final matchedChild = _students.where((c) => '${c['studentID']}' == studentId);
+    final matchedChild = _students.where(
+      (c) => '${c['studentID']}' == studentId,
+    );
     final matchedYear = _years.where(
       (y) =>
           (yearId.isNotEmpty && '${academicYearId(y)}' == yearId) ||
@@ -550,7 +629,7 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
     }
 
     setState(() => _downloadingPdf = true);
-    showAppToast(context, locale.t('Inapakua PDF…', 'Downloading PDF…'));
+    showAppToast(context, locale.t('Inapakua PDF…', 'Downloading PDF…'), animate: false);
     try {
       final api = context.read<ParentApi>();
       http.Response res;
@@ -624,9 +703,8 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
 
       final String pdfFilename;
       if (headerName != null && headerName.trim().isNotEmpty) {
-        final cleaned = Uri.decodeFull(
-          headerName.trim(),
-        ).replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+        final cleaned = Uri.decodeFull(headerName.trim())
+            .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
         pdfFilename = cleaned.toLowerCase().endsWith('.pdf')
             ? cleaned
             : '$cleaned.pdf';
@@ -668,6 +746,7 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
       showAppToast(
         context,
         locale.t('Pakua matokeo kwanza', 'Load results first'),
+        animate: false,
       );
       return;
     }
@@ -1272,10 +1351,7 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
               ),
             ] else if (_resultCards.isNotEmpty) ...[
               Text(
-                locale.t(
-                  'Mitihani iliyochapishwa',
-                  'Published exams',
-                ),
+                locale.t('Mitihani iliyochapishwa', 'Published exams'),
                 style: TextStyle(
                   fontFamily: 'Century Gothic',
                   fontSize: 14,
@@ -1301,6 +1377,10 @@ class _ParentResultsScreenState extends State<ParentResultsScreen> {
                         : [
                             '${card['student_name'] ?? ''}'.trim(),
                             _termLabelFor(locale, '${card['term'] ?? ''}'),
+                            relativeTime(
+                              card['published_at'] ?? card['created_at'],
+                              swahili: locale.isSwahili,
+                            ),
                           ].where((e) => e.isNotEmpty).join(' · ');
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
@@ -1595,9 +1675,10 @@ class _ResultsSummaryPanel extends StatelessWidget {
       }
     }
     summary ??= rows.isNotEmpty ? rows.first : null;
-    final total = '${summary?['total_marks'] ?? summary?['total'] ?? ''}'.trim();
-    final average =
-        '${summary?['average_marks'] ?? summary?['average'] ?? ''}'.trim();
+    final total = '${summary?['total_marks'] ?? summary?['total'] ?? ''}'
+        .trim();
+    final average = '${summary?['average_marks'] ?? summary?['average'] ?? ''}'
+        .trim();
     final rawDiv =
         '${summary?['exam_division'] ?? summary?['total_division'] ?? summary?['division'] ?? summary?['total_grade'] ?? summary?['grade'] ?? ''}'
             .trim();
@@ -1767,11 +1848,7 @@ class _SubjectResultCard extends StatelessWidget {
                   color: badgeBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  Icons.menu_book_rounded,
-                  size: 18,
-                  color: accent,
-                ),
+                child: Icon(Icons.menu_book_rounded, size: 18, color: accent),
               ),
               const SizedBox(width: 10),
               Expanded(

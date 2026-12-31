@@ -44,7 +44,8 @@ Future<String?> showAssignTaskSheet(
         );
       }
       final data = asMap(res['data'] ?? res);
-      final canAssign = data['can_assign'] != false && res['can_assign'] != false;
+      final canAssign =
+          data['can_assign'] != false && res['can_assign'] != false;
       final block = s(data['block_reason'] ?? res['block_reason']);
       final existing = asMap(data['existing_task'] ?? res['existing_task']);
 
@@ -53,14 +54,14 @@ Future<String?> showAssignTaskSheet(
         final msg = block.isNotEmpty
             ? block
             : existing.isNotEmpty
-                ? l.t(
-                    'Kazi tayari ipo kwa kipindi hiki.',
-                    'A task is already assigned for this session.',
-                  )
-                : l.t(
-                    'Huwezi kuweka kazi sasa.',
-                    'Cannot assign a task right now.',
-                  );
+            ? l.t(
+                'Kazi tayari ipo kwa kipindi hiki.',
+                'A task is already assigned for this session.',
+              )
+            : l.t(
+                'Huwezi kuweka kazi sasa.',
+                'Cannot assign a task right now.',
+              );
         showAppToast(context, msg, error: true);
         return null;
       }
@@ -81,11 +82,9 @@ Future<String?> showAssignTaskSheet(
         final name = s(f['name']);
         if (name == 'task_date') {
           taskDate = s(f['value']).isEmpty ? taskDate : s(f['value']);
-          dateDisplay =
-              s(f['display']).isEmpty ? taskDate : s(f['display']);
+          dateDisplay = s(f['display']).isEmpty ? taskDate : s(f['display']);
         } else if (name == 'time_display') {
-          timeDisplay =
-              s(f['value']).isEmpty ? timeDisplay : s(f['value']);
+          timeDisplay = s(f['value']).isEmpty ? timeDisplay : s(f['value']);
         }
       }
       if (dateDisplay == taskDate && s(session['day']).isNotEmpty) {
@@ -248,11 +247,7 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
     final sub = _subtopic.text.trim();
 
     if (topic.isEmpty) {
-      showAppToast(
-        context,
-        l.t('Weka mada', 'Enter a topic'),
-        error: true,
-      );
+      showAppToast(context, l.t('Weka mada', 'Enter a topic'), error: true);
       return;
     }
     if (desc.length < 10) {
@@ -267,6 +262,14 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
       return;
     }
 
+    if (!await confirmAction(
+      context,
+      sw: 'Kabidhi kazi hii?',
+      en: 'Assign this task?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _submitting = true);
     try {
       final api = context.read<TeacherApi>();
@@ -349,8 +352,10 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
         hintText: hint,
         filled: true,
         fillColor: palette.card,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: palette.border),

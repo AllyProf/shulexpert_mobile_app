@@ -307,7 +307,7 @@ Future<void> downloadAndOpen(
 }) async {
   final api = context.read<TeacherApi>();
   final l = context.read<LocaleProvider>();
-  showAppToast(context, l.t('Inapakua faili…', 'Downloading file…'));
+  showAppToast(context, l.t('Inapakua faili…', 'Downloading file…'), animate: false);
   try {
     final res = await api.download(path, query: query);
     if (!context.mounted) return;
@@ -329,7 +329,7 @@ Future<void> viewFileInApp(
 }) async {
   final api = context.read<TeacherApi>();
   final l = context.read<LocaleProvider>();
-  showAppToast(context, l.t('Inafungua…', 'Opening…'));
+  showAppToast(context, l.t('Inafungua…', 'Opening…'), animate: false);
   try {
     final res = await api.download(path, query: query);
     if (!context.mounted) return;
@@ -493,7 +493,7 @@ Future<void> downloadPostAndOpen(
 }) async {
   final api = context.read<TeacherApi>();
   final l = context.read<LocaleProvider>();
-  showAppToast(context, l.t('Inapakua faili…', 'Downloading file…'));
+  showAppToast(context, l.t('Inapakua faili…', 'Downloading file…'), animate: false);
   try {
     final res = await api.downloadPost(path, body);
     if (!context.mounted) return;
@@ -715,7 +715,7 @@ TeacherItemAction formAction({
 // Generic form
 // ===========================================================================
 
-enum FType { text, multiline, number, date, time, choice, file, info }
+enum FType { text, multiline, number, phone, date, time, choice, file, info }
 
 class FSpec {
   final String key;
@@ -755,7 +755,8 @@ Future<String?> showSpecForm(
     for (final f in fields)
       if (f.type == FType.text ||
           f.type == FType.multiline ||
-          f.type == FType.number)
+          f.type == FType.number ||
+          f.type == FType.phone)
         f.key: TextEditingController(text: f.initial ?? ''),
   };
   final values = <String, String>{
@@ -789,18 +790,28 @@ Future<String?> showSpecForm(
     fields: (ctx, set) => [
       for (final f in fields)
         switch (f.type) {
-          FType.text || FType.multiline || FType.number => BoardTextField(
+          FType.text ||
+          FType.multiline ||
+          FType.number ||
+          FType.phone => BoardTextField(
             label: f.label,
             controller: ctrls[f.key]!,
             hint: f.hint,
+            errorKey: f.key,
             maxLines: f.type == FType.multiline ? 4 : 1,
-            keyboardType: f.type == FType.number
-                ? const TextInputType.numberWithOptions(decimal: true)
-                : null,
+            keyboardType: switch (f.type) {
+              FType.number => const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              // Also shows the mobile network of the number.
+              FType.phone => TextInputType.phone,
+              _ => null,
+            },
           ),
           FType.date => AppSheetField(
             label: f.label,
             value: values[f.key],
+            error: FormSheetScope.errorFor(ctx, f.key),
             placeholder: l.t('Chagua tarehe', 'Pick date'),
             onTap: () async {
               final d = await pickDateString(ctx, initial: values[f.key]);
@@ -810,6 +821,7 @@ Future<String?> showSpecForm(
           FType.time => AppSheetField(
             label: f.label,
             value: values[f.key],
+            error: FormSheetScope.errorFor(ctx, f.key),
             placeholder: l.t('Chagua saa', 'Pick time'),
             onTap: () async {
               final t = await pickTimeString(ctx);
@@ -819,6 +831,7 @@ Future<String?> showSpecForm(
           FType.choice => AppSheetField(
             label: f.label,
             value: values[f.key] == null ? null : labelOf(f),
+            error: FormSheetScope.errorFor(ctx, f.key),
             placeholder: l.t('Chagua', 'Choose'),
             onTap: () async {
               final p = await pickFromSheet(
@@ -832,6 +845,7 @@ Future<String?> showSpecForm(
           FType.file => AppSheetField(
             label: f.label,
             value: files[f.key]?.name,
+            error: FormSheetScope.errorFor(ctx, f.key),
             placeholder: l.t('Chagua faili', 'Choose file'),
             onTap: () async {
               final r = await FilePicker.platform.pickFiles();
@@ -855,13 +869,15 @@ Future<String?> showSpecForm(
         final v = switch (f.type) {
           FType.text ||
           FType.multiline ||
-          FType.number => ctrls[f.key]!.text.trim(),
+          FType.number ||
+          FType.phone => ctrls[f.key]!.text.trim(),
           FType.file => files[f.key]?.name ?? '',
           _ => values[f.key] ?? '',
         };
         if (f.required && v.isEmpty) {
           throw FormError(
             l.t('Jaza: ${f.label}', 'Please fill in: ${f.label}'),
+            field: f.key,
           );
         }
         if (f.minLength > 0 && v.isNotEmpty && v.length < f.minLength) {
@@ -870,6 +886,7 @@ Future<String?> showSpecForm(
               '${f.label}: herufi ${f.minLength} au zaidi',
               '${f.label}: at least ${f.minLength} characters',
             ),
+            field: f.key,
           );
         }
         if (f.type != FType.file && v.isNotEmpty) out[f.key] = v;

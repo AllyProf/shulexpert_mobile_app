@@ -14,6 +14,9 @@ class ImageAdjustPage extends StatefulWidget {
   final String title;
   final String useLabel;
   final String cancelLabel;
+  final double? lockRatio;
+  final int? outputWidth;
+  final int? outputHeight;
 
   const ImageAdjustPage({
     super.key,
@@ -21,6 +24,9 @@ class ImageAdjustPage extends StatefulWidget {
     this.title = 'Adjust photo',
     this.useLabel = 'Use photo',
     this.cancelLabel = 'Cancel',
+    this.lockRatio,
+    this.outputWidth,
+    this.outputHeight,
   });
 
   static Future<String?> open(
@@ -29,6 +35,9 @@ class ImageAdjustPage extends StatefulWidget {
     String title = 'Adjust photo',
     String useLabel = 'Use photo',
     String cancelLabel = 'Cancel',
+    double? lockRatio,
+    int? outputWidth,
+    int? outputHeight,
   }) {
     return Navigator.of(context).push<String>(
       MaterialPageRoute(
@@ -38,6 +47,9 @@ class ImageAdjustPage extends StatefulWidget {
           title: title,
           useLabel: useLabel,
           cancelLabel: cancelLabel,
+          lockRatio: lockRatio,
+          outputWidth: outputWidth,
+          outputHeight: outputHeight,
         ),
       ),
     );
@@ -51,7 +63,7 @@ class _ImageAdjustPageState extends State<ImageAdjustPage> {
   final _boundaryKey = GlobalKey();
   final _controller = TransformationController();
   int _turns = 0;
-  double _ratio = 4 / 3;
+  late double _ratio;
   bool _saving = false;
 
   static const _ratios = <(String, double)>[
@@ -60,6 +72,12 @@ class _ImageAdjustPageState extends State<ImageAdjustPage> {
     ('3:4', 3 / 4),
     ('16:9', 16 / 9),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _ratio = widget.lockRatio ?? 4 / 3;
+  }
 
   @override
   void dispose() {
@@ -80,7 +98,30 @@ class _ImageAdjustPageState extends State<ImageAdjustPage> {
       final boundary =
           _boundaryKey.currentContext!.findRenderObject()
               as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 2.5);
+      final frame = boundary.size;
+      var pixelRatio = 2.5;
+      if (widget.outputWidth != null && frame.width > 0) {
+        pixelRatio = widget.outputWidth! / frame.width;
+      }
+      var image = await boundary.toImage(
+        pixelRatio: pixelRatio.clamp(1.0, 8.0),
+      );
+      final outW = widget.outputWidth;
+      final outH = widget.outputHeight;
+      if (outW != null &&
+          outH != null &&
+          (image.width != outW || image.height != outH)) {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        paintImage(
+          canvas: canvas,
+          rect: Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
+          image: image,
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.high,
+        );
+        image = await recorder.endRecording().toImage(outW, outH);
+      }
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) throw StateError('no data');
       final file = File(
@@ -173,28 +214,40 @@ class _ImageAdjustPageState extends State<ImageAdjustPage> {
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
+            if (widget.lockRatio != null &&
+                widget.outputWidth != null &&
+                widget.outputHeight != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '${widget.outputWidth} × ${widget.outputHeight} px',
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (final r in _ratios)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: ChoiceChip(
-                        label: Text(r.$1),
-                        selected: _ratio == r.$2,
-                        selectedColor: AppColors.primary,
-                        backgroundColor: const Color(0xFF2A2A2A),
-                        labelStyle: TextStyle(
-                          color: _ratio == r.$2 ? Colors.white : Colors.white70,
-                          fontWeight: FontWeight.w600,
+                  if (widget.lockRatio == null)
+                    for (final r in _ratios)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: ChoiceChip(
+                          label: Text(r.$1),
+                          selected: _ratio == r.$2,
+                          selectedColor: AppColors.primary,
+                          backgroundColor: const Color(0xFF2A2A2A),
+                          labelStyle: TextStyle(
+                            color:
+                                _ratio == r.$2 ? Colors.white : Colors.white70,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          side: BorderSide.none,
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() => _ratio = r.$2),
                         ),
-                        side: BorderSide.none,
-                        showCheckmark: false,
-                        onSelected: (_) => setState(() => _ratio = r.$2),
                       ),
-                    ),
                   IconButton(
                     tooltip: 'Rotate',
                     onPressed: () => setState(() => _turns = (_turns + 1) % 4),

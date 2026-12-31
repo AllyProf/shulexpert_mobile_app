@@ -35,11 +35,15 @@ TextStyle _tLabel(BuildContext context) => TextStyle(
   color: context.palette.text,
 );
 
-BoxDecoration _card(BuildContext context, {Color? tint, Color? border}) => BoxDecoration(
-  color: tint ?? context.palette.card,
-  borderRadius: BorderRadius.circular(16),
-  border: Border.all(color: border ?? context.palette.border, width: border == null ? 0.8 : 1.2),
-);
+BoxDecoration _card(BuildContext context, {Color? tint, Color? border}) =>
+    BoxDecoration(
+      color: tint ?? context.palette.card,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: border ?? context.palette.border,
+        width: border == null ? 0.8 : 1.2,
+      ),
+    );
 
 Widget _tile(IconData icon, Color color) => Container(
   width: 48,
@@ -187,8 +191,7 @@ class _RowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor =
-        statusOk ? AppColors.success : AppColors.error;
+    final statusColor = statusOk ? AppColors.success : AppColors.error;
     return Pressable(
       delay: Duration(milliseconds: 30 * index),
       onTap: onTap ?? onMenu,
@@ -227,7 +230,8 @@ class _RowCard extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _tBold(context).copyWith(fontSize: 14, letterSpacing: 0.2),
+                    style: _tBold(context)
+                        .copyWith(fontSize: 14, letterSpacing: 0.2),
                   ),
                   if (subtitle != null && subtitle!.isNotEmpty) ...[
                     const SizedBox(height: 2),
@@ -396,10 +400,7 @@ class _TeacherSchemeOfWorkScreenState extends State<TeacherSchemeOfWorkScreen> {
     if (cs == null) return;
     await context.push(
       '/teacher/scheme/create',
-      extra: {
-        'classSubjectId': cs,
-        'year': _year ?? DateTime.now().year,
-      },
+      extra: {'classSubjectId': cs, 'year': _year ?? DateTime.now().year},
     );
     if (mounted) await _load();
   }
@@ -843,8 +844,7 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
       setState(() {
         _yearData = year;
         _monthData = month;
-        _canManage =
-            year['can_manage'] == true || month['can_manage'] == true;
+        _canManage = year['can_manage'] == true || month['can_manage'] == true;
         _loading = false;
         _error = null;
       });
@@ -900,25 +900,25 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
   }
 
   List<AppPickerOption> get _yesNo => [
-        AppPickerOption(id: 'true', label: 'Yes'),
-        AppPickerOption(id: 'false', label: 'No'),
-      ];
+    AppPickerOption(id: 'true', label: 'Yes'),
+    AppPickerOption(id: 'false', label: 'No'),
+  ];
 
   List<AppPickerOption> get _holidayTypes => const [
-        AppPickerOption(id: 'Public Holiday', label: 'Public Holiday'),
-        AppPickerOption(id: 'School Holiday', label: 'School Holiday'),
-        AppPickerOption(id: 'Other', label: 'Other'),
-      ];
+    AppPickerOption(id: 'Public Holiday', label: 'Public Holiday'),
+    AppPickerOption(id: 'School Holiday', label: 'School Holiday'),
+    AppPickerOption(id: 'Other', label: 'Other'),
+  ];
 
   List<AppPickerOption> get _eventTypes => const [
-        AppPickerOption(id: 'School Event', label: 'School Event'),
-        AppPickerOption(id: 'Other', label: 'Other'),
-      ];
+    AppPickerOption(id: 'School Event', label: 'School Event'),
+    AppPickerOption(id: 'Other', label: 'Other'),
+  ];
 
   Future<String?> _actionSheet({
     required String title,
     required List<({String id, String label, IconData icon, Color? color})>
-        actions,
+    actions,
   }) {
     final palette = context.palette;
     return showModalBottomSheet<String>(
@@ -967,14 +967,12 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
                             style: FilledButton.styleFrom(
                               backgroundColor:
                                   actions[i].color ?? AppColors.primary,
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            onPressed: () =>
-                                Navigator.pop(ctx, actions[i].id),
+                            onPressed: () => Navigator.pop(ctx, actions[i].id),
                             icon: Icon(actions[i].icon, size: 18),
                             label: Text(
                               actions[i].label,
@@ -986,10 +984,8 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
                           )
                         : OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor:
-                                  actions[i].color ?? palette.text,
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 14),
+                              foregroundColor: actions[i].color ?? palette.text,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                               side: BorderSide(
                                 color: actions[i].color ?? palette.border,
                               ),
@@ -997,8 +993,7 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            onPressed: () =>
-                                Navigator.pop(ctx, actions[i].id),
+                            onPressed: () => Navigator.pop(ctx, actions[i].id),
                             icon: Icon(actions[i].icon, size: 18),
                             label: Text(
                               actions[i].label,
@@ -1070,14 +1065,18 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
           'end_date',
           l.t('Mwisho', 'End date'),
           type: FType.date,
-          initial: _calDate(item?['end_date'] ?? item?['start_date'] ?? item?['date']),
+          initial: _calDate(
+            item?['end_date'] ?? item?['start_date'] ?? item?['date'],
+          ),
         ),
         FSpec(
           'type',
           l.t('Aina', 'Type'),
           type: FType.choice,
           options: _holidayTypes,
-          initial: s(item?['type']).isEmpty ? 'School Holiday' : s(item?['type']),
+          initial: s(item?['type']).isEmpty
+              ? 'School Holiday'
+              : s(item?['type']),
         ),
         FSpec(
           'description',
@@ -1119,9 +1118,7 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
             : await api.send('/calendar/holidays', body);
         return resultMessage(
           res,
-          editing
-              ? l.t('Imesasishwa', 'Updated')
-              : l.t('Imeundwa', 'Created'),
+          editing ? l.t('Imesasishwa', 'Updated') : l.t('Imeundwa', 'Created'),
         );
       },
     );
@@ -1206,9 +1203,7 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
             : await api.send('/calendar/events', body);
         return resultMessage(
           res,
-          editing
-              ? l.t('Imesasishwa', 'Updated')
-              : l.t('Imeundwa', 'Created'),
+          editing ? l.t('Imesasishwa', 'Updated') : l.t('Imeundwa', 'Created'),
         );
       },
     );
@@ -1219,6 +1214,14 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
   }
 
   Future<void> _deleteHoliday(Map<String, dynamic> item) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Futa sikukuu hii?',
+      en: 'Delete this holiday?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     final id = pickId(item, ['holidayID', 'holiday_id', 'id']);
     if (id == null) return;
@@ -1241,6 +1244,14 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
   }
 
   Future<void> _deleteEvent(Map<String, dynamic> item) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Futa tukio hili?',
+      en: 'Delete this event?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     final id = pickId(item, ['eventID', 'event_id', 'id']);
     if (id == null) return;
@@ -1250,8 +1261,9 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
     );
     if (!ok || !mounted) return;
     try {
-      final res =
-          await context.read<TeacherApi>().remove('/calendar/events/$id');
+      final res = await context.read<TeacherApi>().remove(
+        '/calendar/events/$id',
+      );
       if (!mounted) return;
       showAppToast(context, resultMessage(res, l.t('Imefutwa', 'Deleted')));
       _load();
@@ -1325,10 +1337,7 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
         context,
         title: title,
         item: item,
-        style: const SectionStyle(
-          icon: Icons.event_rounded,
-          color: _teal,
-        ),
+        style: const SectionStyle(icon: Icons.event_rounded, color: _teal),
       );
       return;
     }
@@ -1365,10 +1374,7 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
         context,
         title: title,
         item: item,
-        style: const SectionStyle(
-          icon: Icons.event_rounded,
-          color: _teal,
-        ),
+        style: const SectionStyle(icon: Icons.event_rounded, color: _teal),
       );
     }
   }
@@ -1376,12 +1382,14 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.watch<LocaleProvider>();
-    final monthName =
-        l.isSwahili ? _monthsSw[_month - 1] : _monthsEn[_month - 1];
+    final monthName = l.isSwahili
+        ? _monthsSw[_month - 1]
+        : _monthsEn[_month - 1];
     final holidays = _items('holidays', 'auto_holidays')
       ..sort(
-        (a, b) => _calDate(a['date'] ?? a['start_date'])
-            .compareTo(_calDate(b['date'] ?? b['start_date'])),
+        (a, b) =>
+            _calDate(a['date'] ?? a['start_date'])
+                .compareTo(_calDate(b['date'] ?? b['start_date'])),
       );
     final events = _items('events', 'school_events')
       ..sort((a, b) {
@@ -1512,10 +1520,7 @@ class _TeacherCalendarScreenState extends State<TeacherCalendarScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          l.t('Matukio', 'Events'),
-                          style: _tLabel(context),
-                        ),
+                        Text(l.t('Matukio', 'Events'), style: _tLabel(context)),
                         const SizedBox(height: 4),
                         Text(
                           '${stats['events_count'] ?? stats['events'] ?? events.length}',
@@ -1706,8 +1711,8 @@ class _HolidayCard extends StatelessWidget {
                 children: [
                   Text(
                     _dayNum(start),
-                    style:
-                        _tBold(context).copyWith(fontSize: 18, color: _orange),
+                    style: _tBold(context)
+                        .copyWith(fontSize: 18, color: _orange),
                   ),
                   Text(
                     _monthShort(l, start),
@@ -1730,9 +1735,10 @@ class _HolidayCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    [range, if (type.isNotEmpty) type]
-                        .where((e) => e.isNotEmpty)
-                        .join(' · '),
+                    [
+                      range,
+                      if (type.isNotEmpty) type,
+                    ].where((e) => e.isNotEmpty).join(' · '),
                     style: _tLabel(context),
                   ),
                 ],
@@ -1797,8 +1803,8 @@ class _EventCard extends StatelessWidget {
                   ),
                   Text(
                     _monthShort(l, date),
-                    style:
-                        _tLabel(context).copyWith(color: _teal, fontSize: 11),
+                    style: _tLabel(context)
+                        .copyWith(color: _teal, fontSize: 11),
                   ),
                 ],
               ),
@@ -2091,6 +2097,14 @@ class _TeacherDepartmentLogbookScreenState
   }
 
   Future<void> _sign(Map<String, dynamic> entry) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Saini kumbukumbu hii?',
+      en: 'Sign this entry?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     final id = pickId(entry, ['logbookID', 'logbook_id', 'id']);
     if (id == null) return;

@@ -26,6 +26,9 @@ class AuthApi {
   Future<Map<String, dynamic>> staffCapabilities() =>
       client.get('/staff/capabilities');
 
+  Future<Map<String, dynamic>> superAdminCapabilities() =>
+      client.get('/super-admin/capabilities');
+
   Future<Map<String, dynamic>> boardProfile() => client.get('/board/profile');
 
   Future<Map<String, dynamic>> parentProfile() => client.get('/parent/profile');

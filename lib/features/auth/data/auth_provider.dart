@@ -2,14 +2,17 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/api/app_busy.dart';
 import '../../../core/api/session_events.dart';
 import '../../../core/api/token_store.dart';
 import '../../../core/capabilities/cap_module.dart';
 import '../../../core/services/biometric_auth_service.dart';
 import '../../../core/services/push_notifications.dart';
+import '../../../core/services/system_alerts.dart';
 import '../../../core/widgets/in_app_notifier.dart';
 import '../../teacher/data/teacher_provider.dart' show DutyHomeBannerSession;
 import 'auth_api.dart';
+import 'login_problem.dart';
 import 'saved_account.dart';
 import 'user_role.dart';
 
@@ -23,6 +26,7 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isBlocked = false;
   String? _errorMessage;
+  LoginProblem? _loginProblem;
   String _userName = '';
   String _schoolName = '';
   String _email = '';
@@ -39,6 +43,9 @@ class AuthProvider extends ChangeNotifier {
   List<String> _managementCategories = const [];
   bool _isTransportOfficer = false;
   bool _isHostelStaffFlag = false;
+  bool _holdLoginRoute = false;
+  Future<void>? _endingSession;
+  Future<void>? _loggingOut;
 
   AuthProvider({required this.tokenStore, required this.authApi}) {
     SessionEvents.onUnauthorized = _handleUnauthorized;
@@ -46,9 +53,20 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// The server rejected our token (expired, revoked, password reset).
-  Future<void> _handleUnauthorized() async {
-    if (!_isAuthenticated) return;
-    await BiometricAuthService.instance.clear();
+  Future<void> _handleUnauthorized() {
+    final pending = _endingSession;
+    if (pending != null) return pending;
+    // A 401 that lands while the user is logging out is expected.
+    if (!_isAuthenticated || _loggingOut != null) return Future.value();
+    return _endingSession = _endSession().whenComplete(
+      () => _endingSession = null,
+    );
+  }
+
+  Future<void> _endSession() async {
+    try {
+      await BiometricAuthService.instance.clear();
+    } catch (_) {}
     await _clearSession();
     notifyListeners();
     InAppNotifier.show(
@@ -71,6 +89,9 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isBlocked => _isBlocked;
   String? get errorMessage => _errorMessage;
+
+  /// Why the last sign-in was refused, when the reason is known.
+  LoginProblem? get loginProblem => _loginProblem;
   String get userName => _userName;
   String get schoolName => _schoolName;
   String get email => _email;
@@ -83,9 +104,24 @@ class AuthProvider extends ChangeNotifier {
   bool get isHostel => _role == UserRole.hostel;
   bool get isTransport => _role == UserRole.transport;
   bool get isStaff => _role == UserRole.staff;
+  bool get isSuperAdmin => _role == UserRole.superAdmin;
+
+  /// Keep `/login` mounted until the fingerprint prompt finishes.
+  bool get holdLoginRoute => _holdLoginRoute;
+
+  void setHoldLoginRoute(bool value) {
+    _holdLoginRoute = value;
+  }
+
+  void releaseLoginRoute() {
+    if (!_holdLoginRoute) return;
+    _holdLoginRoute = false;
+    notifyListeners();
+  }
 
   /// Where this session should open after login.
   String get landingRoute {
+    if (isSuperAdmin) return '/super-admin';
     if (isBoard) return '/board';
     if (isTeacher) return '/teacher';
     if (isWatchman) return '/watchman';
@@ -193,9 +229,33 @@ class AuthProvider extends ChangeNotifier {
     String deviceName, {
     UserRole role = UserRole.parent,
     bool preferChangePassword = false,
+  }) {
+    return AppBusy.run(() async {
+      try {
+        return await _login(
+          username,
+          password,
+          deviceName,
+          preferChangePassword: preferChangePassword,
+        );
+      } finally {
+        if (_isLoading) {
+          _isLoading = false;
+          notifyListeners();
+        }
+      }
+    });
+  }
+
+  Future<bool> _login(
+    String username,
+    String password,
+    String deviceName, {
+    bool preferChangePassword = false,
   }) async {
     _isLoading = true;
     _errorMessage = null;
+    _loginProblem = null;
     _isBlocked = false;
     notifyListeners();
 
@@ -225,11 +285,21 @@ class AuthProvider extends ChangeNotifier {
       final userType = '${user['user_type'] ?? ''}'.toLowerCase();
       final loginCaps =
           (data['capabilities'] as Map?)?.cast<String, dynamic>() ?? {};
-      final isBoard = userType.contains('board');
+      final superAdminBlock =
+          (data['super_admin'] as Map?)?.cast<String, dynamic>() ?? {};
+      final isSuperAdmin =
+          userType.contains('superadmin') ||
+          userType.contains('super_admin') ||
+          userType.replaceAll(' ', '') == 'superadmin' ||
+          loginCaps['is_super_admin'] == true ||
+          superAdminBlock.isNotEmpty;
+      final isBoard = !isSuperAdmin && userType.contains('board');
       final isWatchman =
+          !isSuperAdmin &&
           !isBoard &&
           (userType.contains('watchman') || data['watchmanID'] != null);
       final isTeacher =
+          !isSuperAdmin &&
           !isBoard &&
           !isWatchman &&
           (userType.contains('teacher') ||
@@ -237,6 +307,7 @@ class AuthProvider extends ChangeNotifier {
                   userType != 'staff' &&
                   data['teacherID'] != null));
       final isStaffUser =
+          !isSuperAdmin &&
           !isBoard &&
           !isWatchman &&
           !isTeacher &&
@@ -254,13 +325,14 @@ class AuthProvider extends ChangeNotifier {
               hostelRoles.isNotEmpty);
       if (userType.isNotEmpty &&
           userType != 'parent' &&
+          !isSuperAdmin &&
           !isBoard &&
           !isTeacher &&
           !isWatchman &&
           !isStaffUser) {
         _isLoading = false;
-        _errorMessage =
-            'This app is for parents, teachers, board members, watchmen and staff';
+        _loginProblem = LoginProblem.noAccess(userType);
+        _errorMessage = _loginProblem!.message;
         notifyListeners();
         return false;
       }
@@ -291,7 +363,25 @@ class AuthProvider extends ChangeNotifier {
       if (preferChangePassword) {
         _forcePasswordChange = true;
       }
-      if (isBoard) {
+      if (isSuperAdmin) {
+        _role = UserRole.superAdmin;
+        _parentId = null;
+        _children = const [];
+        _schoolId = _asInt(data['schoolID']);
+        _userName =
+            '${superAdminBlock['display_name'] ?? superAdminBlock['name'] ?? user['name'] ?? username.trim()}';
+        _email =
+            '${superAdminBlock['email'] ?? user['email'] ?? username.trim()}';
+        _photo = null;
+        _positionName =
+            '${superAdminBlock['display_name'] ?? 'Super Administrator'}';
+        _schoolName = 'ShuleXpert';
+        _contextLabel = _positionName;
+        _isAuthenticated = true;
+        try {
+          await _hydrateSuperAdminFromApi();
+        } catch (_) {}
+      } else if (isBoard) {
         _role = UserRole.board;
         final member =
             (data['board_member'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -305,7 +395,6 @@ class AuthProvider extends ChangeNotifier {
         _children = const [];
         _contextLabel = _positionName;
         _isAuthenticated = true;
-        _isLoading = false;
         try {
           await _hydrateBoardFromApi();
         } catch (_) {}
@@ -325,7 +414,6 @@ class AuthProvider extends ChangeNotifier {
         _schoolName = '${school['school_name'] ?? school['name'] ?? ''}';
         _contextLabel = _positionName;
         _isAuthenticated = true;
-        _isLoading = false;
         try {
           await _hydrateWatchmanFromApi();
         } catch (_) {}
@@ -347,7 +435,6 @@ class AuthProvider extends ChangeNotifier {
         _schoolName = '${school['school_name'] ?? school['name'] ?? ''}';
         _contextLabel = _positionName;
         _isAuthenticated = true;
-        _isLoading = false;
         try {
           await _hydrateStaffFromApi();
         } catch (_) {}
@@ -367,7 +454,6 @@ class AuthProvider extends ChangeNotifier {
         _schoolName = '';
         _contextLabel = _email;
         _isAuthenticated = true;
-        _isLoading = false;
         try {
           await _hydrateTeacherFromApi();
         } catch (_) {}
@@ -379,34 +465,53 @@ class AuthProvider extends ChangeNotifier {
         _email = '${parent['phone'] ?? user['name'] ?? username.trim()}';
         _photo = parent['photo']?.toString();
         _isAuthenticated = true;
-        _isLoading = false;
         try {
           await _hydrateParentFromApi();
         } catch (_) {}
       }
 
+      // The new token was rejected while the profile was loading.
+      await _endingSession;
+      if (!_isAuthenticated) {
+        _errorMessage = friendlyError(
+          const ApiException('', statusCode: 401),
+        );
+        return false;
+      }
+
       await _persistSession();
+      _isLoading = false;
       await _saveQuickLoginAccount();
+      if (_role != UserRole.superAdmin) {
+        SystemAlerts.instance
+          ..setRole(_role)
+          ..ingest(res);
+        // ignore: unawaited_futures
+        SystemAlerts.instance.refresh();
+      }
       notifyListeners();
       // Register FCM after Bearer token is saved (fire-and-forget).
       // ignore: unawaited_futures
       PushNotifications.instance.registerWithBackend(
-        appRole: _role.storageKey,
+        appRole: _role == UserRole.superAdmin ? 'superadmin' : _role.storageKey,
         schoolId: _schoolId,
-        deviceName: deviceName,
+        deviceName: _role == UserRole.superAdmin
+            ? 'SuperAdmin Android'
+            : deviceName,
       );
       return true;
     } on ApiException catch (e) {
       _isLoading = false;
       _isAuthenticated = false;
       _isBlocked = e.statusCode == 429;
-      _errorMessage = e.message;
+      _loginProblem = LoginProblem.from(e);
+      _errorMessage = _loginProblem!.message;
       notifyListeners();
       return false;
-    } catch (_) {
+    } catch (e) {
       _isLoading = false;
       _isAuthenticated = false;
-      _errorMessage = 'Could not reach the school server';
+      _errorMessage = friendlyError(e);
       notifyListeners();
       return false;
     }
@@ -546,9 +651,42 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Reload assigned functions. Do not cache — admin can change roles anytime.
+  Future<void> _hydrateSuperAdminFromApi() async {
+    Map<String, dynamic> res = {};
+    try {
+      res = await authApi.me();
+    } catch (_) {}
+    final data = (res['data'] as Map?)?.cast<String, dynamic>() ?? res;
+    final sa =
+        (data['super_admin'] as Map?)?.cast<String, dynamic>() ?? {};
+    final caps =
+        (data['capabilities'] as Map?)?.cast<String, dynamic>() ?? {};
+    _applyCapabilities(caps);
+    try {
+      final capRes = await authApi.superAdminCapabilities();
+      final capData =
+          (capRes['data'] as Map?)?.cast<String, dynamic>() ?? capRes;
+      _applyCapabilities(capData);
+    } catch (_) {}
+    final name = '${sa['display_name'] ?? sa['name'] ?? ''}'.trim();
+    if (name.isNotEmpty) {
+      _userName = name;
+      _positionName = name;
+      _contextLabel = name;
+    }
+    final email = '${sa['email'] ?? ''}'.trim();
+    if (email.isNotEmpty) _email = email;
+    if (_schoolName.isEmpty) _schoolName = 'ShuleXpert';
+  }
+
   Future<void> refreshCapabilities() async {
     if (!_isAuthenticated || isParent || isBoard) return;
     try {
+      if (isSuperAdmin) {
+        await _hydrateSuperAdminFromApi();
+        notifyListeners();
+        return;
+      }
       if (isTeacher) {
         final res = await authApi.me();
         final data = (res['data'] as Map?)?.cast<String, dynamic>() ?? res;
@@ -571,8 +709,8 @@ class AuthProvider extends ChangeNotifier {
       }
       _applyCapabilities(capData);
       notifyListeners();
-    } on ApiException catch (e) {
-      if (e.statusCode == 401) await logout();
+    } on ApiException {
+      // ApiClient ends the session when the current token is rejected.
     }
   }
 
@@ -716,8 +854,8 @@ class AuthProvider extends ChangeNotifier {
       await _persistSession();
       await _saveQuickLoginAccount();
       notifyListeners();
-    } on ApiException catch (e) {
-      if (e.statusCode == 401) await logout();
+    } on ApiException {
+      // ApiClient ends the session when the current token is rejected.
     }
   }
 
@@ -743,7 +881,13 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> logout() async {
+  Future<void> logout() {
+    return _loggingOut ??= AppBusy.run(
+      _logout,
+    ).whenComplete(() => _loggingOut = null);
+  }
+
+  Future<void> _logout() async {
     // API bearer only. Never unregister / delete FCM — pushes must continue
     // while logged out or closed. Only PushNotifications.disableNotifications()
     // (user turns notifications off) may call /device-token/unregister.
@@ -759,6 +903,7 @@ class AuthProvider extends ChangeNotifier {
     _isAuthenticated = false;
     _isBlocked = false;
     _errorMessage = null;
+    _loginProblem = null;
     _role = UserRole.parent;
     _positionName = '';
     _forcePasswordChange = false;
@@ -776,6 +921,7 @@ class AuthProvider extends ChangeNotifier {
     _email = '';
     _contextLabel = '';
     DutyHomeBannerSession.reset();
+    SystemAlerts.instance.clear();
     // Clears the API Bearer token only — leaves SharedPreferences keys
     // `fcm_device_token` / `fcm_app_role` intact for offline pushes.
     await tokenStore.clear();

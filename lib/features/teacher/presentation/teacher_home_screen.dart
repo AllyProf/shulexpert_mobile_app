@@ -18,6 +18,7 @@ import '../../../core/widgets/app_sheet_field.dart';
 import '../../../core/widgets/app_picker_sheet.dart';
 import '../../../core/widgets/countdown.dart';
 import '../../../core/widgets/pressable.dart';
+import '../../../core/widgets/system_alerts_strip.dart';
 import '../../auth/data/auth_provider.dart';
 import '../../board/presentation/board_widgets.dart';
 import '../../dashboard/presentation/widgets/home_chrome.dart';
@@ -39,6 +40,7 @@ class _Svc {
   final String route;
   final String pinKey;
   final int badge;
+
   /// Amber assignment pip — not the usual red notification badge.
   final bool assignmentMark;
   const _Svc(
@@ -171,13 +173,7 @@ List<_Svc> _services(TeacherProvider t, LocaleProvider l) {
       'Home Package',
       'home-packages',
     ),
-    m(
-      Icons.description_rounded,
-      orange,
-      'Notes',
-      'Notes',
-      'subject-notes',
-    ),
+    m(Icons.description_rounded, orange, 'Notes', 'Notes', 'subject-notes'),
     m(
       Icons.history_edu_rounded,
       blue,
@@ -185,13 +181,25 @@ List<_Svc> _services(TeacherProvider t, LocaleProvider l) {
       'Past Papers',
       'past-papers',
     ),
-    m(
-      Icons.groups_rounded,
-      green,
-      'Students',
-      'Students',
-      'subject-students',
+    _Svc(
+      Icons.calculate_rounded,
+      AppColors.primary,
+      l.t('Zana za Hisabati', 'Mathematics Toolkit'),
+      '/math-toolkit',
     ),
+    _Svc(
+      Icons.edit_note_rounded,
+      const Color(0xFF00897B),
+      l.t('Daftari langu', 'My Notebook'),
+      '/notebook',
+    ),
+    _Svc(
+      Icons.view_in_ar_rounded,
+      const Color(0xFF5E35B1),
+      l.t('Kujifunza kwa 3D', 'Interactive Learning'),
+      '/learning',
+    ),
+    m(Icons.groups_rounded, green, 'Students', 'Students', 'subject-students'),
     m(
       Icons.visibility_rounded,
       blue,
@@ -245,7 +253,8 @@ List<_Svc> _services(TeacherProvider t, LocaleProvider l) {
       blue,
       l.t('Mitihani', 'Exams'),
       '/teacher/exams',
-      badge: t.badge('pending_paper_approvals') +
+      badge:
+          t.badge('pending_paper_approvals') +
           t.badge('pending_result_approvals'),
     ),
     if (t.hasAssignments)
@@ -259,8 +268,7 @@ List<_Svc> _services(TeacherProvider t, LocaleProvider l) {
         assignmentMark: true,
       ),
     // Hide approval services unless the user is in that chain (badge/cap).
-    if (t.badge('pending_result_approvals') > 0 ||
-        t.can('can_approve_results'))
+    if (t.badge('pending_result_approvals') > 0 || t.can('can_approve_results'))
       _Svc(
         Icons.verified_rounded,
         teal,
@@ -341,7 +349,14 @@ List<_Svc> _services(TeacherProvider t, LocaleProvider l) {
       'My tasks (SGPM)',
       'sgpm',
     ),
-    m(Icons.insights_rounded, green, 'Alama za utendaji', 'Scorecard', 'performance'),
+    if (t.hasScorecard)
+      m(
+        Icons.insights_rounded,
+        green,
+        'Alama za utendaji',
+        'Scorecard',
+        'performance',
+      ),
     // Feedback & conduct
     m(
       Icons.lightbulb_outline_rounded,
@@ -577,8 +592,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
 
     // Keep all tabs alive — remounting via KeyedSubtree caused dispose
     // races (_dependents.isEmpty) when switching to Sessions/Profile.
-    final hideNav =
-        onAttendance || RoleBottomNav.keyboardOpen(context);
+    final hideNav = onAttendance || RoleBottomNav.keyboardOpen(context);
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: IndexedStack(index: _index, children: pages),
@@ -791,19 +805,21 @@ class _ServicesPagerState extends State<_ServicesPager> {
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (_, page) {
                   final start = page * _perPage;
-                  final slice =
-                      widget.items.skip(start).take(_perPage).toList();
+                  final slice = widget.items
+                      .skip(start)
+                      .take(_perPage)
+                      .toList();
                   return GridView.builder(
                     physics: const NeverScrollableScrollPhysics(),
                     padding: EdgeInsets.zero,
                     itemCount: slice.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: _cols,
-                      mainAxisSpacing: _gap,
-                      crossAxisSpacing: _gap,
-                      childAspectRatio: aspect,
-                    ),
+                          crossAxisCount: _cols,
+                          mainAxisSpacing: _gap,
+                          crossAxisSpacing: _gap,
+                          childAspectRatio: aspect,
+                        ),
                     itemBuilder: (context, i) {
                       final item = slice[i];
                       return _ServiceTile(
@@ -831,8 +847,9 @@ class _ServicesPagerState extends State<_ServicesPager> {
                       width: i == _page ? 16 : 6,
                       height: 6,
                       decoration: BoxDecoration(
-                        color:
-                            i == _page ? AppColors.primary : AppColors.divider,
+                        color: i == _page
+                            ? AppColors.primary
+                            : AppColors.divider,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -1055,10 +1072,7 @@ class _TeacherAllServicesScreenState extends State<TeacherAllServicesScreen> {
 class _TeacherHomeTab extends StatefulWidget {
   final VoidCallback onOpenAttendance;
   final VoidCallback? onOpenProfile;
-  const _TeacherHomeTab({
-    required this.onOpenAttendance,
-    this.onOpenProfile,
-  });
+  const _TeacherHomeTab({required this.onOpenAttendance, this.onOpenProfile});
 
   @override
   State<_TeacherHomeTab> createState() => _TeacherHomeTabState();
@@ -1132,7 +1146,8 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
       await _notifySession(next);
       if (!mounted) return;
       _announceNewAlerts(_alerts);
-      final onDuty = context.read<TeacherProvider>().isOnDuty ||
+      final onDuty =
+          context.read<TeacherProvider>().isOnDuty ||
           _data?['is_on_duty_today'] == true ||
           _data?['is_on_duty'] == true;
       _announceOnDutyIfNeeded(onDuty);
@@ -1154,9 +1169,7 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
       start: start,
       end: next['_end'] as DateTime?,
       subject: s(next['subject_name'] ?? next['subject']),
-      klass: s(
-        next['class_label'] ?? next['class_name'] ?? next['class'],
-      ),
+      klass: s(next['class_label'] ?? next['class_name'] ?? next['class']),
       swahili: locale.isSwahili,
     );
   }
@@ -1201,11 +1214,7 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   /// e.g. `Today · 11:40-12:40` when end is known.
-  String _sessionWhen(
-    LocaleProvider locale,
-    DateTime start, {
-    DateTime? end,
-  }) {
+  String _sessionWhen(LocaleProvider locale, DateTime start, {DateTime? end}) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(start.year, start.month, start.day);
@@ -1256,9 +1265,7 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
       final msg = s(first['message']).isNotEmpty
           ? s(first['message'])
           : s(first['rejection_reason']);
-      return msg.isEmpty
-          ? locale.t('Arifa mpya', 'New notification')
-          : msg;
+      return msg.isEmpty ? locale.t('Arifa mpya', 'New notification') : msg;
     }();
     final message = () {
       final t = titleOf(first);
@@ -1287,7 +1294,8 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
       route: '/teacher',
       icon: Icons.notifications_active_rounded,
     );
-    final id = int.tryParse('${first['notificationID'] ?? first['id']}') ??
+    final id =
+        int.tryParse('${first['notificationID'] ?? first['id']}') ??
         DateTime.now().millisecondsSinceEpoch.remainder(100000);
     LocalNotifications.show(
       id: 7200 + (id % 1000),
@@ -1301,21 +1309,14 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
     _dutyAnnounced = true;
     final locale = context.read<LocaleProvider>();
     final title = locale.t('Uko zamu leo', 'You are on duty today');
-    final message = locale.t(
-      'Fungua kitabu cha zamu',
-      'Open the duty book',
-    );
+    final message = locale.t('Fungua kitabu cha zamu', 'Open the duty book');
     InAppNotifier.show(
       title: title,
       message: message,
       route: '/teacher/m/duty-book',
       icon: Icons.shield_rounded,
     );
-    LocalNotifications.show(
-      id: 7301,
-      title: title,
-      body: message,
-    );
+    LocalNotifications.show(id: 7301, title: title, body: message);
   }
 
   String _alertKey(Map<String, dynamic> n) =>
@@ -1329,10 +1330,7 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
     try {
       await context.read<TeacherApi>().markAllNotificationsRead();
       if (!mounted || silent) return;
-      showAppToast(
-        context,
-        locale.t('Zote zimesomwa', 'All marked as read'),
-      );
+      showAppToast(context, locale.t('Zote zimesomwa', 'All marked as read'));
     } catch (e) {
       if (!mounted || silent) return;
       showAppToast(context, friendlyError(e), error: true);
@@ -1416,7 +1414,9 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
               width: double.infinity,
               decoration: BoxDecoration(
                 color: context.palette.page,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: RefreshIndicator(
@@ -1436,6 +1436,7 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
                           minHeight: 2,
                         ),
                       ),
+                    const SystemAlertsStrip(),
                     HomeQuickCard(items: quick),
                     if (!DutyHomeBannerSession.dismissed &&
                         (teacher.isOnDuty ||
@@ -1465,8 +1466,7 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
                           color: const Color(0xFF2E7D32),
                           borderRadius: BorderRadius.circular(14),
                           child: InkWell(
-                            onTap: () =>
-                                context.push('/teacher/m/duty-book'),
+                            onTap: () => context.push('/teacher/m/duty-book'),
                             borderRadius: BorderRadius.circular(14),
                             child: Padding(
                               padding: const EdgeInsets.fromLTRB(
@@ -1480,9 +1480,7 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
                                   Icon(
                                     Icons.shield_rounded,
                                     size: 17,
-                                    color: Colors.white.withValues(
-                                      alpha: 0.95,
-                                    ),
+                                    color: Colors.white.withValues(alpha: 0.95),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
@@ -1533,11 +1531,11 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
                       const SizedBox(height: 12),
                       Builder(
                         builder: (_) {
-                          final start =
-                              _nextSession!['_start'] as DateTime;
+                          final start = _nextSession!['_start'] as DateTime;
                           final end = _nextSession!['_end'] as DateTime?;
                           final now = DateTime.now();
-                          final live = !start.isAfter(now) &&
+                          final live =
+                              !start.isAfter(now) &&
                               (end == null || end.isAfter(now));
                           final subject = s(
                             _nextSession!['subject_name'] ??
@@ -1637,9 +1635,8 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
                               '$n results awaiting your approval',
                             ),
                             actionLabel: locale.t('Kagua', 'Review'),
-                            onTap: () => context.push(
-                              '/teacher/exams/result-approvals',
-                            ),
+                            onTap: () =>
+                                context.push('/teacher/exams/result-approvals'),
                           );
                         },
                       ),
@@ -1714,8 +1711,7 @@ class _TeacherHomeTabState extends State<_TeacherHomeTab> {
                         context.push(item.route);
                       },
                       onLongPress: (item) async {
-                        final next =
-                            await TeacherFavorites.toggle(item.pinKey);
+                        final next = await TeacherFavorites.toggle(item.pinKey);
                         if (!mounted) return;
                         setState(() => _pins = next);
                         final pinned = next.contains(item.pinKey);
@@ -1775,11 +1771,7 @@ class _AcademicStatusBanner extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
           child: Row(
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: Colors.white.withValues(alpha: 0.95),
-              ),
+              Icon(icon, size: 20, color: Colors.white.withValues(alpha: 0.95)),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

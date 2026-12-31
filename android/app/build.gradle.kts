@@ -1,3 +1,7 @@
+import java.io.FileInputStream
+import java.util.Base64
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -6,6 +10,29 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
+// App bundles for Google Play use the release key. Direct installs on the
+// development phone keep the existing debug key so local app data is preserved.
+val buildingBundle = gradle.startParameter.taskNames.any {
+    it.substringAfterLast(':').contains("bundle", ignoreCase = true)
+}
+if (buildingBundle && !keystorePropertiesFile.exists()) {
+    throw GradleException("Missing android/key.properties required to sign the app bundle.")
+}
+
+// Allow plain HTTP only when a direct test install targets an HTTP server.
+val dartDefines = (findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.filter { it.isNotBlank() }
+    ?.map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    .orEmpty()
+val allowCleartext = !buildingBundle && dartDefines.any { it.startsWith("SERVER_ROOT=http://") }
 
 android {
     namespace = "com.shulexpert.shule_xpert"
@@ -31,13 +58,27 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["usesCleartextTraffic"] = allowCleartext.toString()
+    }
+
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (buildingBundle) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
@@ -54,4 +95,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    implementation("com.google.ar:core:1.48.0")
+    implementation("com.google.android.play:app-update:2.1.0")
 }

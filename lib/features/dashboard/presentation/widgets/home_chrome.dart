@@ -228,7 +228,8 @@ class HomeProfileBar extends StatelessWidget {
                     minWidth: 36,
                     minHeight: 36,
                   ),
-                  onPressed: onBellTap ??
+                  onPressed:
+                      onBellTap ??
                       () {
                         context.read<ParentProvider>().markAllRead();
                         context.push('/notices');
@@ -257,17 +258,61 @@ class HomeProfileBar extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Text(
-              _greetingLine(locale, auth.userName),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Century Gothic',
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                height: 1.1,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _greetingLine(locale, auth.userName),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Century Gothic',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => context.push('/dictionary'),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.menu_book_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              locale.t('Kamusi', 'Dictionary'),
+                              style: const TextStyle(
+                                fontFamily: 'Century Gothic',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -320,8 +365,7 @@ class HomeQuickCard extends StatelessWidget {
       child: Row(
         children: [
           for (var i = 0; i < items.length; i++) ...[
-            if (i > 0)
-              Container(width: 0.8, height: 40, color: p.divider),
+            if (i > 0) Container(width: 0.8, height: 40, color: p.divider),
             Expanded(
               child: InkWell(
                 onTap: () {
@@ -441,10 +485,7 @@ class HomeAdviceCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (extra != null) ...[
-                      const SizedBox(height: 6),
-                      extra!,
-                    ],
+                    if (extra != null) ...[const SizedBox(height: 6), extra!],
                     const SizedBox(height: 4),
                     Text(
                       more,
@@ -457,10 +498,7 @@ class HomeAdviceCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: palette.muted,
-              ),
+              Icon(Icons.chevron_right_rounded, color: palette.muted),
             ],
           ),
         ),
@@ -677,102 +715,188 @@ class HomeTodayMetrics extends StatelessWidget {
   }
 }
 
-/// Teacher-style services pager: 4 columns × 2 rows with page dots.
+/// Service card with the same look as the ones on the teacher home.
+class _ServiceTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final int badge;
+  final Duration delay;
+  final VoidCallback onTap;
+
+  /// Draws a visible card. The plain tile has the page colour in light mode,
+  /// so its empty inside looks like a gap between the services.
+  final bool card;
+
+  const _ServiceTile({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.delay,
+    required this.onTap,
+    this.badge = 0,
+    this.card = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Pressable(
+      delay: delay,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+        decoration: BoxDecoration(
+          color: card ? palette.card : palette.chip,
+          borderRadius: BorderRadius.circular(14),
+          border: card ? Border.all(color: palette.border) : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Badge(
+              isLabelVisible: badge > 0,
+              label: Text(badge > 99 ? '99+' : '$badge'),
+              child: Icon(icon, color: color, size: 24),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Century Gothic',
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: palette.text,
+                height: 1.1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Same measurements as the teacher home services.
+const _serviceCols = 4;
+const _serviceGap = 6.0;
+const _serviceAspect = 0.92;
+const _serviceGrid = SliverGridDelegateWithFixedCrossAxisCount(
+  crossAxisCount: _serviceCols,
+  mainAxisSpacing: _serviceGap,
+  crossAxisSpacing: _serviceGap,
+  childAspectRatio: _serviceAspect,
+);
+
+/// Services pager like the teacher home: 4 columns × 3 rows with page dots.
 class HomeServicesGrid extends StatefulWidget {
   final List<(IconData, Color, String, String)> items;
 
-  const HomeServicesGrid({super.key, required this.items});
+  /// Badge counts aligned with [items]. 0 or missing = no badge.
+  final List<int> badges;
+
+  /// Visible cards that are only as tall as their icon and two-line name.
+  final bool cards;
+
+  const HomeServicesGrid({
+    super.key,
+    required this.items,
+    this.badges = const [],
+    this.cards = false,
+  });
 
   @override
   State<HomeServicesGrid> createState() => _HomeServicesGridState();
 }
 
 class _HomeServicesGridState extends State<HomeServicesGrid> {
-  static const _perPage = 8;
+  static const _maxRows = 3;
+  static const _perPage = _serviceCols * _maxRows;
   int _page = 0;
 
   @override
   Widget build(BuildContext context) {
-    final pages = (widget.items.length / _perPage).ceil().clamp(1, 99);
-    return Column(
-      children: [
-        SizedBox(
-          height: 184,
-          child: PageView.builder(
-            itemCount: pages,
-            onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (_, page) {
-              final start = page * _perPage;
-              final slice = widget.items.skip(start).take(_perPage).toList();
-              return GridView.builder(
-                physics: const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.zero,
-                itemCount: slice.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.96,
-                ),
-                itemBuilder: (context, i) {
-                  final item = slice[i];
-                  final palette = context.palette;
-                  return Pressable(
-                    delay: Duration(milliseconds: 30 * i),
-                    onTap: () => context.push(item.$4),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-                      decoration: BoxDecoration(
-                        color: palette.chip,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(item.$1, color: item.$2, size: 28),
-                          const SizedBox(height: 6),
-                          Text(
-                            item.$3,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontFamily: 'Century Gothic',
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: palette.text,
-                              height: 1.15,
-                            ),
-                          ),
-                        ],
-                      ),
+    final count = widget.items.length;
+    final pages = (count / _perPage).ceil().clamp(1, 99);
+    // Fewer services take fewer rows, so no empty space is left below.
+    final rows = (count / _serviceCols).ceil().clamp(1, _maxRows);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cellW =
+            (constraints.maxWidth - _serviceGap * (_serviceCols - 1)) /
+            _serviceCols;
+        // Icon, padding and border, then two lines of text at the user's size.
+        final cellH = widget.cards
+            ? 42 + MediaQuery.textScalerOf(context).scale(10) * 1.1 * 2
+            : cellW / _serviceAspect;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: cellH * rows + _serviceGap * (rows - 1),
+              child: PageView.builder(
+                itemCount: pages,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (_, page) {
+                  final start = page * _perPage;
+                  final slice = widget.items
+                      .skip(start)
+                      .take(_perPage)
+                      .toList();
+                  return GridView.builder(
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    itemCount: slice.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: _serviceCols,
+                      mainAxisSpacing: _serviceGap,
+                      crossAxisSpacing: _serviceGap,
+                      mainAxisExtent: cellH,
                     ),
+                    itemBuilder: (context, i) {
+                      final item = slice[i];
+                      final n = start + i;
+                      return _ServiceTile(
+                        icon: item.$1,
+                        color: item.$2,
+                        label: item.$3,
+                        badge: n < widget.badges.length ? widget.badges[n] : 0,
+                        card: widget.cards,
+                        delay: Duration(milliseconds: 30 * i),
+                        onTap: () => context.push(item.$4),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
-        ),
-        if (pages > 1) ...[
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 0; i < pages; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: i == _page ? 16 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i == _page ? AppColors.primary : AppColors.divider,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
+              ),
+            ),
+            if (pages > 1) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < pages; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == _page ? 16 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == _page
+                            ? AppColors.primary
+                            : AppColors.divider,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                ],
+              ),
             ],
-          ),
-        ],
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -786,50 +910,20 @@ class HomeServicesActionGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       itemCount: items.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.96,
-      ),
+      gridDelegate: _serviceGrid,
       itemBuilder: (context, i) {
         final item = items[i];
-        return Pressable(
+        return _ServiceTile(
+          icon: item.$1,
+          color: item.$2,
+          label: item.$3,
           delay: Duration(milliseconds: 30 * i),
           onTap: item.$4,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
-            decoration: BoxDecoration(
-              color: palette.chip,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(item.$1, color: item.$2, size: 28),
-                const SizedBox(height: 6),
-                Text(
-                  item.$3,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Century Gothic',
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: palette.text,
-                    height: 1.15,
-                  ),
-                ),
-              ],
-            ),
-          ),
         );
       },
     );

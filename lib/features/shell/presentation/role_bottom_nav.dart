@@ -21,6 +21,27 @@ class NavSpec {
   });
 }
 
+/// Provided by shells around their body; [active] while the docked nav is
+/// showing, whose raised centre button overhangs content by [overhang].
+class RoleNavInset extends InheritedWidget {
+  final bool active;
+  const RoleNavInset({super.key, required this.active, required super.child});
+
+  static const double overhang = 22;
+
+  static bool activeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RoleNavInset>()?.active ??
+      false;
+
+  /// Space to leave under a button that sits at the bottom of a screen body.
+  static double clearOf(BuildContext context) =>
+      activeOf(context) ? overhang : 0;
+
+  @override
+  bool updateShouldNotify(RoleNavInset oldWidget) =>
+      oldWidget.active != active;
+}
+
 class RoleBottomNav extends StatelessWidget {
   final List<NavSpec> items;
   final int index;
@@ -42,6 +63,25 @@ class RoleBottomNav extends StatelessWidget {
     const barColor = Color(0xFF111111);
     const active = AppColors.primaryLight;
     final centerIndex = items.indexWhere((e) => e.center);
+    final side = [
+      for (var i = 0; i < items.length; i++)
+        if (!items[i].center) i,
+    ];
+    final split = side.length <= 1 ? 0 : (side.length / 2).floor();
+    final left = side.sublist(0, split);
+    final right = side.sublist(split);
+
+    Widget slot(int i) => NavItem(
+          icon: items[i].icon,
+          label: items[i].label,
+          badge: items[i].badge,
+          selected: index == i,
+          activeColor: active,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap(i);
+          },
+        );
 
     return ColoredBox(
       color: barColor,
@@ -55,21 +95,17 @@ class RoleBottomNav extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  for (var i = 0; i < items.length; i++)
-                    if (!items[i].center)
-                      NavItem(
-                        icon: items[i].icon,
-                        label: items[i].label,
-                        badge: items[i].badge,
-                        selected: index == i,
-                        activeColor: active,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          onTap(i);
-                        },
-                      )
-                    else
-                      const SizedBox(width: 72),
+                  Expanded(
+                    child: Row(
+                      children: [for (final i in left) slot(i)],
+                    ),
+                  ),
+                  if (centerIndex >= 0) const SizedBox(width: 72),
+                  Expanded(
+                    child: Row(
+                      children: [for (final i in right) slot(i)],
+                    ),
+                  ),
                 ],
               ),
               if (centerIndex >= 0)

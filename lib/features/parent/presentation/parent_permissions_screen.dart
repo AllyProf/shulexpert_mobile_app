@@ -456,6 +456,14 @@ class _PermissionFormSheetState extends State<_PermissionFormSheet> {
         _reason.text.trim().length < 5) {
       return;
     }
+    if (!await confirmAction(
+      context,
+      sw: 'Tuma ombi hili la ruhusa?',
+      en: 'Send this permission request?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _submitting = true);
     final api = context.read<ParentApi>();
     final messenger = Navigator.of(context);

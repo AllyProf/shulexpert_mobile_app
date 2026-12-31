@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/app_busy.dart';
 import '../../features/teacher/data/teacher_api.dart';
 
 /// Queues GPS check-in / check-out punches while offline, then syncs via
@@ -49,9 +50,9 @@ class OfflineGpsAttendanceQueue {
 
   /// Returns accepted count. Removes accepted / rejected rows; keeps only
   /// those that failed to reach the server.
-  Future<({int accepted, int rejected, List<String> messages})> flush(
-    TeacherApi api,
-  ) async {
+  Future<({int accepted, int rejected, List<String> messages})> flush(TeacherApi api) => AppBusy.silent(() => _flush(api));
+
+  Future<({int accepted, int rejected, List<String> messages})> _flush(TeacherApi api) async {
     final items = await _load();
     if (items.isEmpty) {
       return (accepted: 0, rejected: 0, messages: <String>[]);

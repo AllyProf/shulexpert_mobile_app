@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>ShuleXpert uses your camera to scan codes, take photos and place 3D learning models in augmented reality.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>ShuleXpert uses your location to check in and out of school campus GPS attendance.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

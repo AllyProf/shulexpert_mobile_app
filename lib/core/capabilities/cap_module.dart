@@ -129,6 +129,41 @@ class CapModule {
         return Icons.night_shelter_rounded;
       case 'watchman':
         return Icons.security_rounded;
+      case 'dashboard':
+      case 'superadmin_dashboard':
+        return Icons.dashboard_rounded;
+      case 'customer_inquiries':
+      case 'superadmin_customer_inquiries':
+        return Icons.mail_rounded;
+      case 'school_requests':
+      case 'superadmin_school_requests':
+        return Icons.domain_add_rounded;
+      case 'system_logs':
+      case 'superadmin_system_logs':
+        return Icons.history_rounded;
+      case 'user_password':
+      case 'superadmin_user_password':
+        return Icons.lock_reset_rounded;
+      case 'schools':
+      case 'superadmin_schools':
+      case 'superadmin_school_view':
+      case 'superadmin_school_edit':
+      case 'superadmin_school_register':
+        return Icons.apartment_rounded;
+      case 'system_alerts':
+      case 'superadmin_system_alerts':
+        return Icons.campaign_rounded;
+      case 'support_tickets':
+      case 'superadmin_support_tickets':
+      case 'superadmin_support_ticket_view':
+        return Icons.support_agent_rounded;
+      case 'sms_config':
+      case 'superadmin_sms_config':
+      case 'superadmin_sms_config_edit':
+        return Icons.sms_rounded;
+      case 'ai_settings':
+      case 'superadmin_ai_settings':
+        return Icons.auto_awesome_rounded;
       case 'fees':
         return Icons.payments_rounded;
       case 'add_results':

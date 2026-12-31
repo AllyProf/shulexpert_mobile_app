@@ -128,7 +128,10 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
           final lat = transportDouble(pp['latitude'] ?? pp['lat']);
           final lng = transportDouble(pp['longitude'] ?? pp['lng']);
           final name = s(pp['name'] ?? pp['pickup_point_name']);
-          if (lat != null && lng != null && (lat != 0 || lng != 0) && name.isNotEmpty) {
+          if (lat != null &&
+              lng != null &&
+              (lat != 0 || lng != 0) &&
+              name.isNotEmpty) {
             stops.add(
               _PickupStop(
                 name: name,
@@ -206,8 +209,18 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
   }
 
   Future<void> _endActiveTrip(Map<String, dynamic> trip) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Maliza safari hii?',
+      en: 'End this trip?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     if (_endingTrip) return;
-    final tripId = transportInt(trip['id'] ?? trip['trip_id'] ?? trip['tripID']);
+    final tripId = transportInt(
+      trip['id'] ?? trip['trip_id'] ?? trip['tripID'],
+    );
     if (tripId == null) return;
     final l = context.read<LocaleProvider>();
     final routeName = s(
@@ -253,9 +266,10 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
         );
         if (forceComplete && mounted) {
           try {
-            final res2 = await context
-                .read<TransportApi>()
-                .completeTrip(tripId, force: true);
+            final res2 = await context.read<TransportApi>().completeTrip(
+              tripId,
+              force: true,
+            );
             if (!mounted) return;
             showAppToast(
               context,
@@ -430,7 +444,9 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
 
     final activeMoving = tracker.isMoving;
     final activePlace = _placeSummary(tracker.currentPoint, activeMoving, l);
-    final activeStopDur = activeMoving ? '' : _stopDuration(tracker.stoppedSince);
+    final activeStopDur = activeMoving
+        ? ''
+        : _stopDuration(tracker.stoppedSince);
 
     // Pickup stop pins on the map
     final stopMarkers = <Marker>[
@@ -447,7 +463,9 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: transportBlue.withValues(alpha: 0.4)),
+                  border: Border.all(
+                    color: transportBlue.withValues(alpha: 0.4),
+                  ),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x22000000),
@@ -566,11 +584,7 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
                   activeStopDur,
                   transportOrange,
                 ),
-              (
-                l.t('Mwelekeo', 'Heading'),
-                _compassFromHeading(heading),
-                null,
-              ),
+              (l.t('Mwelekeo', 'Heading'), _compassFromHeading(heading), null),
               (l.t('Imesasishwa', 'Updated'), updated, null),
             ],
           ),
@@ -595,7 +609,8 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
         width: 150,
         height: 116,
         child: _SchoolBusMapMarker(
-          label: tracker.activeVehicleName ?? l.t('Basi la Shule', 'School Bus'),
+          label:
+              tracker.activeVehicleName ?? l.t('Basi la Shule', 'School Bus'),
           isMoving: activeMoving,
           isActive: true,
           facingRight: facingRight,
@@ -607,10 +622,7 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
     }
 
     // Active bus is ALWAYS rendered last so it stays cleanly on top
-    final busMarkers = <Marker>[
-      ...otherBusMarkers,
-      ?activeBusMarker,
-    ];
+    final busMarkers = <Marker>[...otherBusMarkers, ?activeBusMarker];
 
     final polylines = <Polyline>[
       if (tracker.trail.length >= 2) ...[
@@ -619,11 +631,7 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
           strokeWidth: 9,
           color: transportBlue.withValues(alpha: 0.25),
         ),
-        Polyline(
-          points: tracker.trail,
-          strokeWidth: 4.5,
-          color: transportBlue,
-        ),
+        Polyline(points: tracker.trail, strokeWidth: 4.5, color: transportBlue),
       ],
     ];
 
@@ -641,8 +649,7 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
       children: [
         if (_satellite)
           TileLayer(
-            urlTemplate:
-                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
             userAgentPackageName: 'com.shulexpert.mobile',
           )
         else
@@ -652,8 +659,7 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
           ),
         if (_satellite)
           TileLayer(
-            urlTemplate:
-                'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+            urlTemplate: 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
             userAgentPackageName: 'com.shulexpert.mobile',
           ),
         if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
@@ -918,7 +924,9 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
                                 fontFamily: 'Century Gothic',
                                 fontSize: 11.8,
                                 fontWeight: FontWeight.w700,
-                                color: hasGpsError ? transportRed : palette.muted,
+                                color: hasGpsError
+                                    ? transportRed
+                                    : palette.muted,
                               ),
                             ),
                           ],
@@ -941,7 +949,9 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
                         _TelemetryCell(
                           label: l.t('Kasi', 'Speed'),
                           value: '${tracker.speedKmh.toStringAsFixed(0)} km/h',
-                          color: activeMoving ? transportGreen : transportOrange,
+                          color: activeMoving
+                              ? transportGreen
+                              : transportOrange,
                         ),
                         _TelemetryDivider(color: palette.border),
                         _TelemetryCell(
@@ -985,10 +995,7 @@ class _TransportTrackingScreenState extends State<TransportTrackingScreen>
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
-                                  Icons.swap_horiz_rounded,
-                                  size: 18,
-                                ),
+                                const Icon(Icons.swap_horiz_rounded, size: 18),
                                 const SizedBox(width: 5),
                                 Flexible(
                                   child: Text(
@@ -1379,11 +1386,7 @@ class _ManagementLiveHud extends StatelessWidget {
         ? '${l.t('BASI LINAENDA', 'BUS MOVING')} · ${tracker.speedKmh.toStringAsFixed(0)} km/h${compass != '—' ? ' · $compass' : ''}'
         : '${l.t('BASI LIMESIMAMA', 'BUS STOPPED')}${stopDuration.isNotEmpty ? ' · $stopDuration' : ''}';
 
-    final sub = [
-      placeText,
-      'LIVE',
-      ago,
-    ].where((e) => e.isNotEmpty).join(' · ');
+    final sub = [placeText, 'LIVE', ago].where((e) => e.isNotEmpty).join(' · ');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),

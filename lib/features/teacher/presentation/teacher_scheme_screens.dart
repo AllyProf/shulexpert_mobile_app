@@ -240,12 +240,17 @@ class _TeacherSchemeViewScreenState extends State<TeacherSchemeViewScreen> {
               ].where((e) => e.isNotEmpty).join(' · '),
             ),
             const SizedBox(height: 18),
-            _sectionTitle(context, s(d['learning_objectives_title']).isEmpty
+            _sectionTitle(
+              context,
+              s(d['learning_objectives_title']).isEmpty
                   ? l.t('Malengo ya kujifunza', 'Learning objectives')
                   : s(d['learning_objectives_title']),
             ),
             if (objectives.isEmpty)
-              Text(l.t('Hakuna malengo', 'No objectives yet'), style: _tMuted(context))
+              Text(
+                l.t('Hakuna malengo', 'No objectives yet'),
+                style: _tMuted(context),
+              )
             else
               Container(
                 decoration: _card(context),
@@ -267,7 +272,12 @@ class _TeacherSchemeViewScreenState extends State<TeacherSchemeViewScreen> {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            Expanded(child: Text(objectives[i], style: _tBody(context))),
+                            Expanded(
+                              child: Text(
+                                objectives[i],
+                                style: _tBody(context),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -276,7 +286,10 @@ class _TeacherSchemeViewScreenState extends State<TeacherSchemeViewScreen> {
                 ),
               ),
             const SizedBox(height: 14),
-            _sectionTitle(context, l.t('Jedwali la Scheme', 'Scheme of Work Table')),
+            _sectionTitle(
+              context,
+              l.t('Jedwali la Scheme', 'Scheme of Work Table'),
+            ),
             if (rows.isEmpty)
               Text(l.t('Hakuna safu', 'No rows yet'), style: _tMuted(context))
             else
@@ -412,10 +425,8 @@ class _SchemeRowBlock extends StatelessWidget {
               children: [
                 Text(
                   '#$no',
-                  style: _tBold(context).copyWith(
-                    fontSize: 13,
-                    color: AppColors.primary,
-                  ),
+                  style: _tBold(context)
+                      .copyWith(fontSize: 13, color: AppColors.primary),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -550,10 +561,7 @@ class _TeacherSchemeCreateScreenState extends State<TeacherSchemeCreateScreen> {
     final month = s(_meta[index]['month']);
     if (month.isEmpty) return;
     setState(() {
-      _meta.insert(index + 1, {
-        'type': 'empty_month',
-        'month': month,
-      });
+      _meta.insert(index + 1, {'type': 'empty_month', 'month': month});
       _rows.insert(index + 1, _newRowEditors());
     });
     final l = context.read<LocaleProvider>();
@@ -581,20 +589,30 @@ class _TeacherSchemeCreateScreenState extends State<TeacherSchemeCreateScreen> {
       for (final row in table) {
         final type = s(row['type']).isEmpty ? 'empty_month' : s(row['type']);
         if (type == 'holiday') {
-          _meta.add({'type': 'holiday', 'label': s(row['label'] ?? row['name'])});
+          _meta.add({
+            'type': 'holiday',
+            'label': s(row['label'] ?? row['name']),
+          });
           _rows.add({});
           continue;
         }
-        _meta.add({
-          'type': type,
-          'month': s(row['month']),
-        });
+        _meta.add({'type': type, 'month': s(row['month'])});
         _rows.add(_newRowEditors(row));
       }
     } else {
       const months = [
-        'January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December',
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
       ];
       for (final m in months) {
         _meta.add({'type': 'empty_month', 'month': m});
@@ -623,6 +641,7 @@ class _TeacherSchemeCreateScreenState extends State<TeacherSchemeCreateScreen> {
                     'Scheme already exists',
                   )
                 : s(res['message']),
+            animate: false,
           );
           context.pushReplacement(
             '/teacher/scheme/manage',
@@ -650,6 +669,14 @@ class _TeacherSchemeCreateScreenState extends State<TeacherSchemeCreateScreen> {
 
   Future<void> _submit() async {
     final l = context.read<LocaleProvider>();
+    if (!await confirmAction(
+      context,
+      sw: 'Wasilisha mpango wa kazi?',
+      en: 'Submit this scheme of work?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final items = <Map<String, dynamic>>[];
@@ -679,8 +706,7 @@ class _TeacherSchemeCreateScreenState extends State<TeacherSchemeCreateScreen> {
           'references': eds['references']!.text.trim(),
         });
       }
-      final year =
-          asInt(_data?['year']) ?? widget.year ?? DateTime.now().year;
+      final year = asInt(_data?['year']) ?? widget.year ?? DateTime.now().year;
       final res = await context.read<TeacherApi>().send('/scheme-of-work', {
         'class_subjectID': widget.classSubjectId,
         'year': year,
@@ -905,7 +931,8 @@ class _TeacherSchemeCreateScreenState extends State<TeacherSchemeCreateScreen> {
                 canDone: false,
                 editors: _rows[i],
                 onAddRow: () => _addRowAfter(i),
-                onRemoveRow: _meta.where((m) => s(m['type']) != 'holiday').length > 1
+                onRemoveRow:
+                    _meta.where((m) => s(m['type']) != 'holiday').length > 1
                     ? () => _removeRowAt(i)
                     : null,
                 l: l,
@@ -1155,6 +1182,14 @@ class _TeacherSchemeManageScreenState extends State<TeacherSchemeManageScreen> {
 
   Future<void> _save() async {
     final l = context.read<LocaleProvider>();
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi mpango wa kazi?',
+      en: 'Save this scheme of work?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final items = <Map<String, dynamic>>[];
@@ -1215,6 +1250,14 @@ class _TeacherSchemeManageScreenState extends State<TeacherSchemeManageScreen> {
   }
 
   Future<void> _delete() async {
+    if (!await confirmAction(
+      context,
+      sw: 'Futa mpango huu wa kazi?',
+      en: 'Delete this scheme of work?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     final ok = await confirmDialog(
       context,
@@ -1406,7 +1449,9 @@ class _TeacherSchemeManageScreenState extends State<TeacherSchemeManageScreen> {
                       color: AppColors.success,
                     ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(s(_meta[i]['label']), style: _tBody(context))),
+                    Expanded(
+                      child: Text(s(_meta[i]['label']), style: _tBody(context)),
+                    ),
                   ],
                 ),
               )
@@ -1556,7 +1601,10 @@ class _ManageRowCard extends StatelessWidget {
                   onPressed: onAddRow,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
                   icon: const Icon(
                     Icons.add_circle_outline_rounded,
                     size: 20,
@@ -1569,7 +1617,10 @@ class _ManageRowCard extends StatelessWidget {
                   onPressed: onRemoveRow,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
                   icon: const Icon(
                     Icons.delete_outline_rounded,
                     size: 20,

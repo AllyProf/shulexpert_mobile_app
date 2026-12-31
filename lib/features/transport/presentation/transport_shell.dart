@@ -61,7 +61,7 @@ class TransportShell extends StatelessWidget {
     final hideNav = onHome || RoleBottomNav.keyboardOpen(context);
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: child,
+      body: RoleNavInset(active: !hideNav, child: child),
       bottomNavigationBar: hideNav
           ? null
           : RoleBottomNav(

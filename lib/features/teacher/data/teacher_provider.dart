@@ -18,6 +18,7 @@ class TeacherProvider extends ChangeNotifier {
   TeacherProvider(this.api);
 
   Map<String, dynamic> caps = const {};
+
   /// From `GET /goals` — Direct / Assigned / HOD visibility.
   Map<String, dynamic> goalsMenu = const {};
   bool loaded = false;
@@ -40,11 +41,11 @@ class TeacherProvider extends ChangeNotifier {
   bool get hasDutyAssignment =>
       can('is_on_duty') || capCount('upcoming_duty_count') > 0;
 
-  bool get hasAssignments =>
-      hasResultEntryAssignment || hasDutyAssignment;
+  bool get hasAssignments => hasResultEntryAssignment || hasDutyAssignment;
 
   int get assignmentCount {
-    final n = capCount('result_entry_assignment_count') +
+    final n =
+        capCount('result_entry_assignment_count') +
         capCount('upcoming_duty_count');
     if (n > 0) return n;
     return hasAssignments ? 1 : 0;
@@ -79,6 +80,22 @@ class TeacherProvider extends ChangeNotifier {
 
   bool get hasAnnouncements => can('announcements_enabled');
 
+  /// The teacher scorecard route is limited to the performance permission.
+  bool get hasScorecard {
+    final cats = caps['management_permission_categories'];
+    if (cats is List &&
+        cats.any((c) => '$c'.trim().toLowerCase() == 'performance')) {
+      return true;
+    }
+    final byCategory = caps['permissions_by_category'];
+    if (byCategory is Map) {
+      for (final key in byCategory.keys) {
+        if ('$key'.trim().toLowerCase() == 'performance') return true;
+      }
+    }
+    return modules.any((m) => m.matches('performance'));
+  }
+
   int badge(String key) {
     final b = caps['badges'];
     if (b is! Map) return 0;
@@ -102,8 +119,7 @@ class TeacherProvider extends ChangeNotifier {
 
   /// Direct Goals — only when admin assigned GoalTask rows to you.
   bool get hasDirectGoals =>
-      goalsMenu['has_direct_goals'] == true ||
-      _submenuVisible('direct_goals');
+      goalsMenu['has_direct_goals'] == true || _submenuVisible('direct_goals');
 
   /// Assigned tasks — hide only when API explicitly says false.
   bool get hasAssignedTasks {
@@ -139,7 +155,8 @@ class TeacherProvider extends ChangeNotifier {
     }
     try {
       final g = await api.page('/goals');
-      goalsMenu = (g['data'] as Map?)?.cast<String, dynamic>() ??
+      goalsMenu =
+          (g['data'] as Map?)?.cast<String, dynamic>() ??
           (g is Map ? g.cast<String, dynamic>() : const {});
     } catch (_) {
       // Goals menu is optional for capability load — keep previous flags.

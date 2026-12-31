@@ -19,6 +19,7 @@ import '../../../core/widgets/country_dial_codes.dart';
 import '../../../core/widgets/school_logo_avatar.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../board/presentation/board_widgets.dart';
+import '../../shell/presentation/role_bottom_nav.dart';
 import '../data/teacher_api.dart';
 import 'teacher_kit.dart' show openDownloadedBytes;
 import 'teacher_my_class_student_screens.dart';
@@ -58,7 +59,10 @@ Widget _searchField({
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
       ),
     ),
   );
@@ -293,6 +297,14 @@ class _TeacherMyClassEnrollScreenState extends State<TeacherMyClassEnrollScreen>
   }
 
   Future<void> _assign() async {
+    if (!await confirmAction(
+      context,
+      sw: 'Sajili wanafunzi waliochaguliwa?',
+      en: 'Enrol the selected students?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     if (_selected.isEmpty) {
       showAppToast(
@@ -319,6 +331,14 @@ class _TeacherMyClassEnrollScreenState extends State<TeacherMyClassEnrollScreen>
   }
 
   Future<void> _remove(int id) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Ondoa mwanafunzi huyu?',
+      en: 'Remove this student?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     try {
       await context.read<TeacherApi>().myClassEnrollRemove({
@@ -378,323 +398,293 @@ class _TeacherMyClassEnrollScreenState extends State<TeacherMyClassEnrollScreen>
           Expanded(
             child: _loading
                 ? const SkeletonList()
-                : _error != null &&
-                      _candidates.isEmpty &&
-                      _enrolled.isEmpty
-                    ? AppEmptyState(
-                        title: _error!,
-                        actionLabel: l.t('Jaribu tena', 'Try again'),
-                        onAction: _load,
-                      )
-                    : TabBarView(
-                        controller: _tabs,
+                : _error != null && _candidates.isEmpty && _enrolled.isEmpty
+                ? AppEmptyState(
+                    title: _error!,
+                    actionLabel: l.t('Jaribu tena', 'Try again'),
+                    onAction: _load,
+                  )
+                : TabBarView(
+                    controller: _tabs,
+                    children: [
+                      Column(
                         children: [
-                          Column(
-                            children: [
-                              if (_searchOpen)
-                                _searchField(
-                                  context: context,
-                                  controller: _searchCtrl,
-                                  hint: l.t(
-                                    'Tafuta jina au namba…',
-                                    'Search name or admission…',
+                          if (_searchOpen)
+                            _searchField(
+                              context: context,
+                              controller: _searchCtrl,
+                              hint: l.t(
+                                'Tafuta jina au namba…',
+                                'Search name or admission…',
+                              ),
+                              onChanged: (v) => setState(() => _query = v),
+                              onClear: () {
+                                _searchCtrl.clear();
+                                setState(() => _query = '');
+                              },
+                            ),
+                          Material(
+                            color: palette.card,
+                            child: Column(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    10,
+                                    12,
+                                    8,
                                   ),
-                                  onChanged: (v) =>
-                                      setState(() => _query = v),
-                                  onClear: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _query = '');
-                                  },
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          l.t(
+                                            'Wasiosajiliwa tu',
+                                            'Not enrolled only',
+                                          ),
+                                          style: TextStyle(
+                                            fontFamily: 'Century Gothic',
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 14,
+                                            color: palette.text,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '${filtered.length}',
+                                        style: TextStyle(
+                                          fontFamily: 'Century Gothic',
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5,
+                                          color: palette.muted,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Switch.adaptive(
+                                        value: _notEnrolledOnly,
+                                        activeThumbColor: Colors.white,
+                                        activeTrackColor: AppColors.primary,
+                                        onChanged: (v) => setState(
+                                          () => _notEnrolledOnly = v,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              Material(
-                                color: palette.card,
-                                child: Column(
-                                  children: [
-                                    Padding(
+                                Divider(height: 1, color: palette.border),
+                                Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: visibleIds.isEmpty
+                                        ? null
+                                        : () {
+                                            setState(() {
+                                              if (allVisible) {
+                                                _selected.removeAll(visibleIds);
+                                              } else {
+                                                _selected.addAll(visibleIds);
+                                              }
+                                            });
+                                          },
+                                    child: Padding(
                                       padding: const EdgeInsets.fromLTRB(
-                                        16,
-                                        10,
-                                        12,
                                         8,
+                                        2,
+                                        16,
+                                        2,
                                       ),
                                       child: Row(
                                         children: [
+                                          Checkbox(
+                                            value: allVisible,
+                                            tristate: false,
+                                            activeColor: AppColors.primary,
+                                            onChanged: visibleIds.isEmpty
+                                                ? null
+                                                : (v) {
+                                                    setState(() {
+                                                      if (v == true) {
+                                                        _selected.addAll(
+                                                          visibleIds,
+                                                        );
+                                                      } else {
+                                                        _selected.removeAll(
+                                                          visibleIds,
+                                                        );
+                                                      }
+                                                    });
+                                                  },
+                                          ),
                                           Expanded(
                                             child: Text(
-                                              l.t(
-                                                'Wasiosajiliwa tu',
-                                                'Not enrolled only',
-                                              ),
+                                              l.t('Chagua wote', 'Select all'),
                                               style: TextStyle(
                                                 fontFamily: 'Century Gothic',
                                                 fontWeight: FontWeight.w700,
                                                 fontSize: 14,
-                                                color: palette.text,
+                                                color: visibleIds.isEmpty
+                                                    ? palette.muted
+                                                    : palette.text,
                                               ),
                                             ),
                                           ),
-                                          Text(
-                                            '${filtered.length}',
-                                            style: TextStyle(
-                                              fontFamily: 'Century Gothic',
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 12.5,
-                                              color: palette.muted,
+                                          if (_selected.isNotEmpty)
+                                            Text(
+                                              l.t(
+                                                '${_selected.length} wamechaguliwa',
+                                                '${_selected.length} selected',
+                                              ),
+                                              style: TextStyle(
+                                                fontFamily: 'Century Gothic',
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12.5,
+                                                color: AppColors.primary,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Switch.adaptive(
-                                            value: _notEnrolledOnly,
-                                            activeThumbColor: Colors.white,
-                                            activeTrackColor: AppColors.primary,
-                                            onChanged: (v) => setState(
-                                              () => _notEnrolledOnly = v,
-                                            ),
-                                          ),
                                         ],
                                       ),
                                     ),
-                                    Divider(
-                                      height: 1,
-                                      color: palette.border,
-                                    ),
-                                    Material(
-                                      color: Colors.transparent,
-                                      child: InkWell(
-                                        onTap: visibleIds.isEmpty
-                                            ? null
-                                            : () {
-                                                setState(() {
-                                                  if (allVisible) {
-                                                    _selected.removeAll(
-                                                      visibleIds,
-                                                    );
-                                                  } else {
-                                                    _selected.addAll(
-                                                      visibleIds,
-                                                    );
-                                                  }
-                                                });
-                                              },
-                                        child: Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            8,
-                                            2,
-                                            16,
-                                            2,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Checkbox(
-                                                value: allVisible,
-                                                tristate: false,
-                                                activeColor: AppColors.primary,
-                                                onChanged: visibleIds.isEmpty
-                                                    ? null
-                                                    : (v) {
-                                                        setState(() {
-                                                          if (v == true) {
-                                                            _selected.addAll(
-                                                              visibleIds,
-                                                            );
-                                                          } else {
-                                                            _selected
-                                                                .removeAll(
-                                                              visibleIds,
-                                                            );
-                                                          }
-                                                        });
-                                                      },
-                                              ),
-                                              Expanded(
-                                                child: Text(
-                                                  l.t(
-                                                    'Chagua wote',
-                                                    'Select all',
-                                                  ),
-                                                  style: TextStyle(
-                                                    fontFamily:
-                                                        'Century Gothic',
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 14,
-                                                    color: visibleIds.isEmpty
-                                                        ? palette.muted
-                                                        : palette.text,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (_selected.isNotEmpty)
-                                                Text(
-                                                  l.t(
-                                                    '${_selected.length} wamechaguliwa',
-                                                    '${_selected.length} selected',
-                                                  ),
-                                                  style: TextStyle(
-                                                    fontFamily:
-                                                        'Century Gothic',
-                                                    fontWeight: FontWeight.w700,
-                                                    fontSize: 12.5,
-                                                    color: AppColors.primary,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    Divider(
-                                      height: 1,
-                                      color: palette.border,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(
-                                child: filtered.isEmpty
-                                    ? AppEmptyState(
-                                        title: l.t(
-                                          'Hakuna wanafunzi',
-                                          'No students',
-                                        ),
-                                      )
-                                    : ListView.separated(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          4,
-                                          16,
-                                          100,
-                                        ),
-                                        itemCount: filtered.length,
-                                        separatorBuilder: (_, _) =>
-                                            const SizedBox(height: 8),
-                                        itemBuilder: (_, i) {
-                                          final m = filtered[i];
-                                          final id = _id(m);
-                                          final selected = id != null &&
-                                              _selected.contains(id);
-                                          final meta = [
-                                            if (_adm(m).isNotEmpty) _adm(m),
-                                            if (_sex(m).isNotEmpty) _sex(m),
-                                            if (_status(m).isNotEmpty)
-                                              _status(m),
-                                          ].join(' · ');
-                                          return _RowCard(
-                                            leading: Icon(
-                                              selected
-                                                  ? Icons.check_circle_rounded
-                                                  : Icons.circle_outlined,
-                                              color: selected
-                                                  ? _green
-                                                  : palette.muted,
-                                            ),
-                                            title: _name(m).isEmpty
-                                                ? '#$id'
-                                                : _name(m),
-                                            subtitle:
-                                                meta.isEmpty ? null : meta,
-                                            onTap: id == null
-                                                ? null
-                                                : () => setState(() {
-                                                      if (selected) {
-                                                        _selected.remove(id);
-                                                      } else {
-                                                        _selected.add(id);
-                                                      }
-                                                    }),
-                                          );
-                                        },
-                                      ),
-                              ),
-                              SafeArea(
-                                top: false,
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    8,
-                                    16,
-                                    12,
-                                  ),
-                                  child: SizedBox(
-                                    width: double.infinity,
-                                    height: 50,
-                                    child: ElevatedButton.icon(
-                                      onPressed:
-                                          _selected.isEmpty ? null : _assign,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppColors.primary,
-                                        foregroundColor: Colors.white,
-                                        disabledBackgroundColor: AppColors
-                                            .primary
-                                            .withValues(alpha: 0.4),
-                                        elevation: 0,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                        ),
-                                      ),
-                                      icon: const Icon(
-                                        Icons.person_add_alt_1_rounded,
-                                      ),
-                                      label: Text(
-                                        l.t(
-                                          'Weka darasani',
-                                          'Assign to Class',
-                                        ),
-                                        style: const TextStyle(
-                                          fontFamily: 'Century Gothic',
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                                Divider(height: 1, color: palette.border),
+                              ],
+                            ),
                           ),
-                          _enrolled.isEmpty
-                              ? AppEmptyState(
-                                  title: l.t(
-                                    'Hakuna waliosajiliwa',
-                                    'No enrolled students',
+                          Expanded(
+                            child: filtered.isEmpty
+                                ? AppEmptyState(
+                                    title: l.t(
+                                      'Hakuna wanafunzi',
+                                      'No students',
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      4,
+                                      16,
+                                      100,
+                                    ),
+                                    itemCount: filtered.length,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(height: 8),
+                                    itemBuilder: (_, i) {
+                                      final m = filtered[i];
+                                      final id = _id(m);
+                                      final selected =
+                                          id != null && _selected.contains(id);
+                                      final meta = [
+                                        if (_adm(m).isNotEmpty) _adm(m),
+                                        if (_sex(m).isNotEmpty) _sex(m),
+                                        if (_status(m).isNotEmpty) _status(m),
+                                      ].join(' · ');
+                                      return _RowCard(
+                                        leading: Icon(
+                                          selected
+                                              ? Icons.check_circle_rounded
+                                              : Icons.circle_outlined,
+                                          color: selected
+                                              ? _green
+                                              : palette.muted,
+                                        ),
+                                        title: _name(m).isEmpty
+                                            ? '#$id'
+                                            : _name(m),
+                                        subtitle: meta.isEmpty ? null : meta,
+                                        onTap: id == null
+                                            ? null
+                                            : () => setState(() {
+                                                if (selected) {
+                                                  _selected.remove(id);
+                                                } else {
+                                                  _selected.add(id);
+                                                }
+                                              }),
+                                      );
+                                    },
                                   ),
-                                )
-                              : ListView.separated(
-                                  padding: const EdgeInsets.all(16),
-                                  itemCount: _enrolled.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 8),
-                                  itemBuilder: (_, i) {
-                                    final m = _enrolled[i];
-                                    final id = _id(m);
-                                    final meta = [
-                                      if (_adm(m).isNotEmpty) _adm(m),
-                                      if (_sex(m).isNotEmpty) _sex(m),
-                                    ].join(' · ');
-                                    return _RowCard(
-                                      leading: _initialAvatar(
-                                        context,
-                                        _name(m),
-                                        photo: s(m['photo']),
-                                      ),
-                                      title: _name(m).isEmpty
-                                          ? '#$id'
-                                          : _name(m),
-                                      subtitle: meta.isEmpty ? null : meta,
-                                      trailing: id == null
-                                          ? null
-                                          : IconButton(
-                                              onPressed: () => _remove(id),
-                                              icon: const Icon(
-                                                Icons
-                                                    .remove_circle_outline_rounded,
-                                                color: AppColors.error,
-                                              ),
-                                            ),
-                                    );
-                                  },
+                          ),
+                          SafeArea(
+                            top: false,
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                16,
+                                8,
+                                16,
+                                12 + RoleNavInset.clearOf(context),
+                              ),
+                              child: SizedBox(
+                                width: double.infinity,
+                                height: 50,
+                                child: ElevatedButton.icon(
+                                  onPressed: _selected.isEmpty ? null : _assign,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor: AppColors.primary
+                                        .withValues(alpha: 0.4),
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.person_add_alt_1_rounded,
+                                  ),
+                                  label: Text(
+                                    l.t('Weka darasani', 'Assign to Class'),
+                                    style: const TextStyle(
+                                      fontFamily: 'Century Gothic',
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
                                 ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
+                      _enrolled.isEmpty
+                          ? AppEmptyState(
+                              title: l.t(
+                                'Hakuna waliosajiliwa',
+                                'No enrolled students',
+                              ),
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _enrolled.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (_, i) {
+                                final m = _enrolled[i];
+                                final id = _id(m);
+                                final meta = [
+                                  if (_adm(m).isNotEmpty) _adm(m),
+                                  if (_sex(m).isNotEmpty) _sex(m),
+                                ].join(' · ');
+                                return _RowCard(
+                                  leading: _initialAvatar(
+                                    context,
+                                    _name(m),
+                                    photo: s(m['photo']),
+                                  ),
+                                  title: _name(m).isEmpty ? '#$id' : _name(m),
+                                  subtitle: meta.isEmpty ? null : meta,
+                                  trailing: id == null
+                                      ? null
+                                      : IconButton(
+                                          onPressed: () => _remove(id),
+                                          icon: const Icon(
+                                            Icons.remove_circle_outline_rounded,
+                                            color: AppColors.error,
+                                          ),
+                                        ),
+                                );
+                              },
+                            ),
+                    ],
+                  ),
           ),
         ],
       ),
@@ -885,7 +875,7 @@ class _TeacherMyClassStudentsScreenState
 
   Future<void> _export(String kind) async {
     final l = context.read<LocaleProvider>();
-    showAppToast(context, l.t('Inapakua…', 'Downloading…'));
+    showAppToast(context, l.t('Inapakua…', 'Downloading…'), animate: false);
     final api = context.read<TeacherApi>();
     try {
       final res = kind == 'excel'
@@ -976,10 +966,8 @@ class _TeacherMyClassStudentsScreenState
       case 'view':
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => TeacherMyClassStudentDetailScreen(
-              studentId: id,
-              preview: m,
-            ),
+            builder: (_) =>
+                TeacherMyClassStudentDetailScreen(studentId: id, preview: m),
           ),
         );
         break;
@@ -1003,8 +991,9 @@ class _TeacherMyClassStudentsScreenState
   Future<void> _fingerprint(int id) async {
     final l = context.read<LocaleProvider>();
     try {
-      final res =
-          await context.read<TeacherApi>().myClassStudentFingerprint(id);
+      final res = await context.read<TeacherApi>().myClassStudentFingerprint(
+        id,
+      );
       if (!mounted) return;
       showAppToast(
         context,
@@ -1200,14 +1189,8 @@ class _TeacherMyClassStudentsScreenState
             child: TabBarView(
               controller: _tabs,
               children: [
-                RefreshIndicator(
-                  onRefresh: _load,
-                  child: _listBody(_active),
-                ),
-                RefreshIndicator(
-                  onRefresh: _load,
-                  child: _listBody(_other),
-                ),
+                RefreshIndicator(onRefresh: _load, child: _listBody(_active)),
+                RefreshIndicator(onRefresh: _load, child: _listBody(_other)),
               ],
             ),
           ),
@@ -1407,7 +1390,7 @@ class _TeacherMyClassParentsScreenState
   Future<void> _pdf() async {
     final l = context.read<LocaleProvider>();
     final api = context.read<TeacherApi>();
-    showAppToast(context, l.t('Inapakua…', 'Downloading…'));
+    showAppToast(context, l.t('Inapakua…', 'Downloading…'), animate: false);
     try {
       final res = await api.myClassParentsPdf(
         subclassId: widget.subclassId,
@@ -1416,7 +1399,8 @@ class _TeacherMyClassParentsScreenState
       );
       if (!mounted) return;
       final bytes = res.bodyBytes;
-      final isPdf = bytes.length >= 4 &&
+      final isPdf =
+          bytes.length >= 4 &&
           bytes[0] == 0x25 &&
           bytes[1] == 0x50 &&
           bytes[2] == 0x44 &&
@@ -1522,19 +1506,15 @@ class _TeacherMyClassParentsScreenState
     if (action == 'view') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => TeacherMyClassParentDetailScreen(
-            parentId: id,
-            preview: m,
-          ),
+          builder: (_) =>
+              TeacherMyClassParentDetailScreen(parentId: id, preview: m),
         ),
       );
     } else if (action == 'edit') {
       final saved = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
-          builder: (_) => TeacherMyClassParentEditScreen(
-            parentId: id,
-            preview: m,
-          ),
+          builder: (_) =>
+              TeacherMyClassParentEditScreen(parentId: id, preview: m),
         ),
       );
       if (saved == true && mounted) await _load();
@@ -1725,8 +1705,9 @@ class _TeacherMyClassParentDetailScreenState
       _error = null;
     });
     try {
-      final res =
-          await context.read<TeacherApi>().myClassParentDetail(widget.parentId);
+      final res = await context.read<TeacherApi>().myClassParentDetail(
+        widget.parentId,
+      );
       if (!mounted) return;
       final data = _mapOf(res['data'] ?? res);
       final parent = _mapOf(data['parent']);
@@ -1745,13 +1726,13 @@ class _TeacherMyClassParentDetailScreenState
   }
 
   String get _name => s(
-        _parent['full_name'] ??
-            [
-              s(_parent['first_name']),
-              s(_parent['middle_name']),
-              s(_parent['last_name']),
-            ].where((e) => e.isNotEmpty).join(' '),
-      );
+    _parent['full_name'] ??
+        [
+          s(_parent['first_name']),
+          s(_parent['middle_name']),
+          s(_parent['last_name']),
+        ].where((e) => e.isNotEmpty).join(' '),
+  );
 
   Widget _kv(String label, String value) {
     if (value.isEmpty) return const SizedBox.shrink();
@@ -1806,10 +1787,7 @@ class _TeacherMyClassParentDetailScreenState
     } else {
       final rows = <(String, String)>[
         (l.t('Jina', 'Name'), _name),
-        (
-          l.t('Simu', 'Phone'),
-          s(_parent['phone'] ?? _parent['phone_number']),
-        ),
+        (l.t('Simu', 'Phone'), s(_parent['phone'] ?? _parent['phone_number'])),
         (l.t('Barua pepe', 'Email'), s(_parent['email'])),
         (l.t('Jinsia', 'Gender'), s(_parent['gender'])),
         (l.t('Kazi', 'Occupation'), s(_parent['occupation'])),
@@ -1906,9 +1884,7 @@ class _TeacherMyClassParentDetailScreenState
                     s(st['full_name'] ?? st['student_name'] ?? st['name']),
                     photo: s(st['photo_url'] ?? st['photo']),
                   ),
-                  title: s(
-                    st['full_name'] ?? st['student_name'] ?? st['name'],
-                  ),
+                  title: s(st['full_name'] ?? st['student_name'] ?? st['name']),
                   subtitle: [
                     if (s(st['admission_number']).isNotEmpty)
                       s(st['admission_number']),
@@ -2046,8 +2022,9 @@ class _TeacherMyClassParentEditScreenState
       _error = null;
     });
     try {
-      final res =
-          await context.read<TeacherApi>().myClassParentEdit(widget.parentId);
+      final res = await context.read<TeacherApi>().myClassParentEdit(
+        widget.parentId,
+      );
       if (!mounted) return;
       final data = _mapOf(res['data'] ?? res);
       final parent = _mapOf(data['parent'] ?? data);
@@ -2092,6 +2069,14 @@ class _TeacherMyClassParentEditScreenState
       );
       return;
     }
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi taarifa hizi?',
+      en: 'Save these details?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final fields = <String, Object?>{
@@ -2369,9 +2354,7 @@ class TeacherMyClassParentsReportScreen extends StatelessWidget {
     final palette = context.palette;
     final school = _mapOf(payload['school']);
     final subclassName = s(
-      payload['subclassName'] ??
-          payload['subclass_name'] ??
-          classTitle,
+      payload['subclassName'] ?? payload['subclass_name'] ?? classTitle,
     );
     final parents = _mapList(payload['parents']);
     final schoolName = s(
@@ -2481,8 +2464,9 @@ class _TeacherMyClassSubjectsScreenState
       _error = null;
     });
     try {
-      final res =
-          await context.read<TeacherApi>().myClassSubjects(widget.subclassId);
+      final res = await context.read<TeacherApi>().myClassSubjects(
+        widget.subclassId,
+      );
       if (!mounted) return;
       final data = (res['data'] as Map?)?.cast<String, dynamic>() ?? res;
       final raw = data['subjects'] ?? res['subjects'] ?? data['data'];
@@ -2509,9 +2493,8 @@ class _TeacherMyClassSubjectsScreenState
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return _items;
     return _items.where((m) {
-      final hay =
-          '${s(m['subject_name'] ?? m['name'])} ${s(m['subject_code'])}'
-              .toLowerCase();
+      final hay = '${s(m['subject_name'] ?? m['name'])} ${s(m['subject_code'])}'
+          .toLowerCase();
       return hay.contains(q);
     }).toList();
   }
@@ -2672,22 +2655,22 @@ class _TeacherMyClassResultsScreenState
     });
     try {
       final res = await context.read<TeacherApi>().myClassResults(
-            payload: _payload(),
-            subclassId: widget.subclassId,
-            classId: widget.classId,
-            examId: _examId,
-            coordinator: widget.coordinator,
-            extra: {
-              if (_term.isNotEmpty) 'term': _term,
-              if (_year.isNotEmpty) 'year': _year,
-              'type': _type,
-              'status': _status,
-              if (_subjectId.isNotEmpty) 'subjectID': _subjectId,
-              'rank_by': _rankBy,
-              'result_format': _resultFormat,
-              'week': 'all',
-            },
-          );
+        payload: _payload(),
+        subclassId: widget.subclassId,
+        classId: widget.classId,
+        examId: _examId,
+        coordinator: widget.coordinator,
+        extra: {
+          if (_term.isNotEmpty) 'term': _term,
+          if (_year.isNotEmpty) 'year': _year,
+          'type': _type,
+          'status': _status,
+          if (_subjectId.isNotEmpty) 'subjectID': _subjectId,
+          'rank_by': _rankBy,
+          'result_format': _resultFormat,
+          'week': 'all',
+        },
+      );
       if (!mounted) return;
       final data = (res['data'] as Map?)?.cast<String, dynamic>() ?? res;
       final filters =
@@ -2775,11 +2758,7 @@ class _TeacherMyClassResultsScreenState
   Future<void> _pickExam() async {
     final l = context.read<LocaleProvider>();
     if (_exams.isEmpty) {
-      showAppToast(
-        context,
-        l.t('Hakuna mitihani', 'No exams'),
-        error: true,
-      );
+      showAppToast(context, l.t('Hakuna mitihani', 'No exams'), error: true);
       return;
     }
     final p = await pickFromSheet(
@@ -2955,15 +2934,15 @@ class _TeacherMyClassResultsScreenState
 
   Future<void> _pdf() async {
     final l = context.read<LocaleProvider>();
-    showAppToast(context, l.t('Inapakua…', 'Downloading…'));
+    showAppToast(context, l.t('Inapakua…', 'Downloading…'), animate: false);
     try {
       final res = await context.read<TeacherApi>().myClassResultsPdf(
-            payload: _payload(),
-            query: {
-              if (widget.subclassId != null) 'subclassID': widget.subclassId,
-              if (_examId != null) 'examID': _examId,
-            },
-          );
+        payload: _payload(),
+        query: {
+          if (widget.subclassId != null) 'subclassID': widget.subclassId,
+          if (_examId != null) 'examID': _examId,
+        },
+      );
       if (!mounted) return;
       await openDownloadedBytes(context, res: res, filename: 'results.pdf');
     } catch (e) {
@@ -3013,9 +2992,7 @@ class _TeacherMyClassResultsScreenState
     ]);
     final classOverview = _mapAt(['class_overview', 'class_stats']);
     final comment = s(
-      _hub['performance_comment'] ??
-          _hub['comment'] ??
-          _hub['class_comment'],
+      _hub['performance_comment'] ?? _hub['comment'] ?? _hub['class_comment'],
     );
     final top5 = _listAt(['top_5_students', 'top_5', 'top_students']);
     final subjectPerf = _listAt([
@@ -3065,9 +3042,7 @@ class _TeacherMyClassResultsScreenState
             placeholder: l.t('Chagua', 'Choose'),
             onTap: () => _pickSimple(
               title: l.t('Mwaka', 'Academic Year'),
-              options: years.isEmpty
-                  ? [DateTime.now().year.toString()]
-                  : years,
+              options: years.isEmpty ? [DateTime.now().year.toString()] : years,
               current: _year,
               onPick: (v) => setState(() => _year = v),
             ),
@@ -3136,7 +3111,10 @@ class _TeacherMyClassResultsScreenState
               ),
             if (genderDiv != null)
               _section(
-                l.t('Wavulana/Wasichana kwa digrii', 'Male/Female per Division'),
+                l.t(
+                  'Wavulana/Wasichana kwa digrii',
+                  'Male/Female per Division',
+                ),
                 _kvGrid(genderDiv),
               ),
             if (classOverview != null)
@@ -3316,10 +3294,10 @@ class _TeacherMyClassAttendanceSmsScreenState
   final Set<int> _sending = {};
 
   Map<String, Object?> get _scopeQuery => {
-        if (widget.subclassId != null) 'subclassID': widget.subclassId,
-        if (widget.classId != null) 'classID': widget.classId,
-        if (widget.coordinator) 'coordinator': true,
-      };
+    if (widget.subclassId != null) 'subclassID': widget.subclassId,
+    if (widget.classId != null) 'classID': widget.classId,
+    if (widget.coordinator) 'coordinator': true,
+  };
 
   @override
   void initState() {
@@ -3338,8 +3316,7 @@ class _TeacherMyClassAttendanceSmsScreenState
     try {
       final hubRes = await api.myClassAttendanceSmsHub(_scopeQuery);
       if (!mounted) return;
-      final hub =
-          (hubRes['data'] as Map?)?.cast<String, dynamic>() ?? hubRes;
+      final hub = (hubRes['data'] as Map?)?.cast<String, dynamic>() ?? hubRes;
       final enabled = hub['enabled'] != false && hub['available'] != false;
       if (!enabled) {
         setState(() {
@@ -3365,7 +3342,8 @@ class _TeacherMyClassAttendanceSmsScreenState
         if (ref.isNotEmpty) 'reference_date': ref,
       });
       if (!mounted) return;
-      final data = (recipientsRes['data'] as Map?)?.cast<String, dynamic>() ??
+      final data =
+          (recipientsRes['data'] as Map?)?.cast<String, dynamic>() ??
           recipientsRes;
       final raw = data['recipients'] ?? recipientsRes['recipients'];
       final list = <Map<String, dynamic>>[];
@@ -3390,7 +3368,8 @@ class _TeacherMyClassAttendanceSmsScreenState
       });
     } catch (e) {
       if (!mounted) return;
-      final disabled = e is ApiException &&
+      final disabled =
+          e is ApiException &&
           (e.code == 'attendance_sms_disabled' || e.statusCode == 403);
       setState(() {
         _loading = false;
@@ -3413,6 +3392,14 @@ class _TeacherMyClassAttendanceSmsScreenState
           s(m['parentPhone'] ?? m['parent_phone']).isNotEmpty);
 
   Future<void> _send(Map<String, dynamic> m) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Tuma ujumbe kwa mzazi?',
+      en: 'Send this message to the parent?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     final id = _studentId(m);
     if (id == null || _sending.contains(id)) return;
@@ -3442,12 +3429,8 @@ class _TeacherMyClassAttendanceSmsScreenState
     }
   }
 
-  String _name(Map<String, dynamic> m) => s(
-        m['studentName'] ??
-            m['student_name'] ??
-            m['full_name'] ??
-            m['name'],
-      );
+  String _name(Map<String, dynamic> m) =>
+      s(m['studentName'] ?? m['student_name'] ?? m['full_name'] ?? m['name']);
 
   String _phone(Map<String, dynamic> m) =>
       s(m['parentPhone'] ?? m['parent_phone']);
@@ -3460,10 +3443,10 @@ class _TeacherMyClassAttendanceSmsScreenState
     final status = already
         ? l.t('Imetumwa', 'Sent')
         : phone.isEmpty
-            ? l.t('Hakuna simu', 'No phone')
-            : can
-                ? null
-                : l.t('Haiwezi', 'Unavailable');
+        ? l.t('Hakuna simu', 'No phone')
+        : can
+        ? null
+        : l.t('Haiwezi', 'Unavailable');
     return [
       if (phone.isNotEmpty) phone,
       if (classLabel.isNotEmpty) classLabel,
@@ -3592,7 +3575,8 @@ class _TeacherMyClassAttendanceSmsScreenState
       body = const SkeletonList();
     } else if (_disabled || (_error != null && _recipients.isEmpty)) {
       body = AppEmptyState(
-        title: _error ??
+        title:
+            _error ??
             l.t(
               'Kipengele hakiruhusiwi shuleni kwako.',
               'This feature is not allowed in your school.',

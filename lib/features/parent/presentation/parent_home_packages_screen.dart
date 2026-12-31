@@ -698,6 +698,7 @@ class _HolidayPackagesPageState extends State<_HolidayPackagesPage> {
       inline
           ? locale.t('Inafungua faili…', 'Opening file…')
           : locale.t('Inapakua faili…', 'Downloading file…'),
+      animate: false,
     );
 
     try {

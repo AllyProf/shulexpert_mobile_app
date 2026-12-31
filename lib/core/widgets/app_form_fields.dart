@@ -6,6 +6,7 @@ import '../l10n/locale_provider.dart';
 import '../theme/app_theme.dart';
 import 'app_loading.dart';
 import 'country_dial_codes.dart';
+import 'phone_network_badge.dart';
 
 const double kAppFieldHeight = 54;
 const Color _kFieldBorder = Color(0xFFDADADA);
@@ -211,7 +212,7 @@ class AppPhoneField extends StatelessWidget {
   Widget build(BuildContext context) {
     final isTz = country.dialCode == '255';
     final dialText = Text(
-      '(+${country.dialCode})',
+      '+${country.dialCode}',
       style: TextStyle(
         fontFamily: 'Century Gothic',
         fontSize: 15,
@@ -219,10 +220,24 @@ class AppPhoneField extends StatelessWidget {
         color: context.palette.text,
       ),
     );
+    Widget dialInner() => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(country.flag, style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 6),
+            dialText,
+            if (onCountryChanged != null)
+              Icon(
+                Icons.arrow_drop_down_rounded,
+                size: 20,
+                color: context.palette.muted,
+              ),
+          ],
+        );
     final dial = onCountryChanged == null
         ? Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-            child: dialText,
+            child: dialInner(),
           )
         : InkWell(
             onTap: () async {
@@ -236,35 +251,34 @@ class AppPhoneField extends StatelessWidget {
               left: Radius.circular(10),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  dialText,
-                  Icon(
-                    Icons.arrow_drop_down_rounded,
-                    size: 20,
-                    color: context.palette.muted,
-                  ),
-                  const SizedBox(width: 2),
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(12, 0, 4, 0),
+              child: dialInner(),
             ),
           );
 
-    return TextFormField(
+    return PhoneNetworkField(
       controller: controller,
-      keyboardType: TextInputType.phone,
-      textInputAction: TextInputAction.next,
-      style: const TextStyle(fontFamily: 'Century Gothic', fontSize: 15),
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(isTz ? 9 : 15),
-      ],
-      validator: validator,
-      decoration: appFieldDecoration(
-        hint: isTz ? 'xxx xxx xxx' : 'Phone number',
-        prefix: dial,
+      builder: (context, networkSuffix) => TextFormField(
+        controller: controller,
+        keyboardType: TextInputType.phone,
+        textInputAction: TextInputAction.next,
+        style: const TextStyle(fontFamily: 'Century Gothic', fontSize: 15),
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          // +255 is already shown, so "0754..." or a pasted "255754..." must
+          // not push out the last digits.
+          if (isTz)
+            FilteringTextInputFormatter.deny(
+              RegExp(r'^(?:0+|255(?=\d{9}$))'),
+            ),
+          LengthLimitingTextInputFormatter(isTz ? 9 : 15),
+        ],
+        validator: validator,
+        decoration: appFieldDecoration(
+          hint: isTz ? 'xxx xxx xxx' : 'Phone number',
+          prefix: dial,
+          suffix: isTz ? networkSuffix : null,
+        ).copyWith(suffixIconConstraints: kPhoneNetworkSuffixConstraints),
       ),
     );
   }

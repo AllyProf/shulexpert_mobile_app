@@ -71,9 +71,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
   late final TextEditingController _searchCtrl;
   late final FocusNode _searchFocus;
 
-  int? get _sessionId => asInt(
-    widget.session['session_timetableID'] ?? widget.session['id'],
-  );
+  int? get _sessionId =>
+      asInt(widget.session['session_timetableID'] ?? widget.session['id']);
 
   List<Map<String, dynamic>> get _filtered {
     final q = _query.trim().toLowerCase();
@@ -99,7 +98,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
         _load();
       }
     });
-    final fromSession = s(widget.session['attendance_date'] ?? widget.session['date']);
+    final fromSession = s(
+      widget.session['attendance_date'] ?? widget.session['date'],
+    );
     _date = fromSession.isNotEmpty ? fromSession : _today();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
@@ -272,6 +273,18 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
     final id = _sessionId;
     if (id == null || _status.isEmpty) return;
     final locale = context.read<LocaleProvider>();
+    final present = _present;
+    final ok = await confirmAction(
+      context,
+      sw: _isUpdate
+          ? 'Sasisha mahudhurio? Wapo $present kati ya ${_status.length}.'
+          : 'Hifadhi mahudhurio? Wapo $present kati ya ${_status.length}.',
+      en: _isUpdate
+          ? 'Update attendance? $present of ${_status.length} present.'
+          : 'Save attendance? $present of ${_status.length} present.',
+    );
+    if (!ok) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final rows = [
@@ -326,6 +339,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
             'Hakuna intaneti — imewekwa kwenye foleni',
             'Offline — saved to queue for retry',
           ),
+          animate: false,
         );
       } else if (mounted) {
         showAppToast(context, friendlyError(e), error: true);
@@ -390,12 +404,8 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen>
                     unselectedLabelColor: context.palette.muted,
                     indicatorColor: AppColors.primary,
                     tabs: [
-                      Tab(
-                        text: locale.t('Kusanya', 'Collect'),
-                      ),
-                      Tab(
-                        text: locale.t('Sasisha', 'Update'),
-                      ),
+                      Tab(text: locale.t('Kusanya', 'Collect')),
+                      Tab(text: locale.t('Sasisha', 'Update')),
                     ],
                   ),
                 ),

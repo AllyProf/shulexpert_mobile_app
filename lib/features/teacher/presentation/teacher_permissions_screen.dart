@@ -129,10 +129,7 @@ class _TeacherPermissionsScreenState extends State<TeacherPermissionsScreen>
   }
 
   Future<void> _openForm({Map<String, dynamic>? resubmit}) async {
-    final msg = await showPermissionRequestSheet(
-      context,
-      resubmit: resubmit,
-    );
+    final msg = await showPermissionRequestSheet(context, resubmit: resubmit);
     if (msg != null && mounted) {
       showAppToast(context, msg);
       _tabs.animateTo(0); // Pending
@@ -232,8 +229,8 @@ class _PermListState extends State<_PermList> {
 
   Future<List<Map<String, dynamic>>> _fetch() async {
     final res = await context.read<TeacherApi>().permissionsList(
-          status: widget.status,
-        );
+      status: widget.status,
+    );
     final data = asMap(res['data'] ?? res);
     final list = asMaps(data['permissions']);
     if (list.isNotEmpty) return list;
@@ -294,7 +291,8 @@ class _PermListState extends State<_PermList> {
                       s(p['end_date'] ?? p['end_time']),
                     ].where((e) => e.isNotEmpty).join(' → ');
               final days = asInt(p['days_count']);
-              final canResubmit = widget.onResubmit != null &&
+              final canResubmit =
+                  widget.onResubmit != null &&
                   (p['can_edit_resubmit'] == true ||
                       status.toLowerCase() == 'rejected');
               return AppListCard(
@@ -368,8 +366,8 @@ class _PermissionRequestSheetState extends State<_PermissionRequestSheet> {
       _end = s(r['end_date']).isEmpty ? null : s(r['end_date']);
       _startTime = s(r['start_time']).isEmpty ? null : s(r['start_time']);
       _endTime = s(r['end_time']).isEmpty ? null : s(r['end_time']);
-      _keepExistingAttachment = s(r['attachment']).isNotEmpty ||
-          s(r['attachment_path']).isNotEmpty;
+      _keepExistingAttachment =
+          s(r['attachment']).isNotEmpty || s(r['attachment_path']).isNotEmpty;
     }
   }
 
@@ -453,9 +451,10 @@ class _PermissionRequestSheetState extends State<_PermissionRequestSheet> {
     showAppToast(
       context,
       context.read<LocaleProvider>().t(
-            'Faili: ${_file?.name ?? ''}',
-            'File: ${_file?.name ?? ''}',
-          ),
+        'Faili: ${_file?.name ?? ''}',
+        'File: ${_file?.name ?? ''}',
+      ),
+      animate: false,
     );
   }
 
@@ -537,10 +536,7 @@ class _PermissionRequestSheetState extends State<_PermissionRequestSheet> {
         );
         return;
       }
-      fields.addAll({
-        'start_time': _startTime!,
-        'end_time': _endTime!,
-      });
+      fields.addAll({'start_time': _startTime!, 'end_time': _endTime!});
     }
 
     final pid = _permissionId;
@@ -574,12 +570,20 @@ class _PermissionRequestSheetState extends State<_PermissionRequestSheet> {
       fields['remove_attachment'] = '1';
     }
 
+    if (!await confirmAction(
+      context,
+      sw: 'Tuma ombi hili la ruhusa?',
+      en: 'Send this permission request?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final res = await context.read<TeacherApi>().requestPermission(
-            fields: fields,
-            attachmentPath: _file?.path,
-          );
+        fields: fields,
+        attachmentPath: _file?.path,
+      );
       if (!mounted) return;
       final server = s(res['message']);
       Navigator.of(context).pop(
@@ -620,9 +624,7 @@ class _PermissionRequestSheetState extends State<_PermissionRequestSheet> {
           color: palette.sheet,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: media.size.height * 0.92,
-            ),
+            constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -840,7 +842,9 @@ class _PermissionRequestSheetState extends State<_PermissionRequestSheet> {
                                   )
                                 else
                                   Icon(
-                                    (_file?.name.toLowerCase().endsWith('.pdf') ??
+                                    (_file?.name.toLowerCase().endsWith(
+                                              '.pdf',
+                                            ) ??
                                             false)
                                         ? Icons.picture_as_pdf_rounded
                                         : Icons.attach_file_rounded,
@@ -904,9 +908,7 @@ class _PermissionRequestSheetState extends State<_PermissionRequestSheet> {
                           TextButton.icon(
                             onPressed: _pickAttachment,
                             icon: const Icon(Icons.swap_horiz_rounded),
-                            label: Text(
-                              l.t('Badilisha faili', 'Change file'),
-                            ),
+                            label: Text(l.t('Badilisha faili', 'Change file')),
                           ),
                         ],
                         const SizedBox(height: 18),

@@ -150,7 +150,10 @@ class _AccountScreenState extends State<AccountScreen> {
         context,
         value
             ? locale.t('Alama ya kidole imewashwa', 'Fingerprint login enabled')
-            : locale.t('Alama ya kidole imezimwa', 'Fingerprint login disabled'),
+            : locale.t(
+                'Alama ya kidole imezimwa',
+                'Fingerprint login disabled',
+              ),
       );
     } catch (_) {
       if (!mounted) return;
@@ -304,6 +307,14 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _logout() async {
+    if (!await confirmAction(
+      context,
+      sw: 'Ondoka kwenye akaunti?',
+      en: 'Log out of your account?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     context.read<BoardProvider>().reset();
     context.read<TeacherProvider>().reset();
     context.read<ParentProvider>().reset();
@@ -316,9 +327,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final auth = context.read<AuthProvider>();
     if (auth.isWatchman) {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const WatchmanProfileScreen(),
-        ),
+        MaterialPageRoute<void>(builder: (_) => const WatchmanProfileScreen()),
       );
       return;
     }
@@ -328,10 +337,8 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     showAppToast(
       context,
-      context.read<LocaleProvider>().t(
-        'Taarifa za wasifu',
-        'Profile details',
-      ),
+      context.read<LocaleProvider>().t('Taarifa za wasifu', 'Profile details'),
+      animate: false,
     );
   }
 
@@ -352,11 +359,13 @@ class _AccountScreenState extends State<AccountScreen> {
     final palette = context.palette;
     final photo = (auth.photo ?? '').trim();
     final roleLabel = locale.t(auth.role.labelSw(), auth.role.labelEn());
-    final title = widget.title ??
+    final title =
+        widget.title ??
         (auth.isWatchman ||
                 auth.isHostel ||
                 auth.isTransport ||
-                auth.isStaff
+                auth.isStaff ||
+                auth.isSuperAdmin
             ? locale.t('Wasifu wangu', 'My profile')
             : locale.t('Wasifu wangu', 'My profile'));
 
@@ -369,10 +378,7 @@ class _AccountScreenState extends State<AccountScreen> {
         (locale.t('Shule', 'School'), auth.schoolName),
       (locale.t('Wadhifa', 'Role'), roleLabel),
       if (auth.role == UserRole.parent && auth.children.isNotEmpty)
-        (
-          locale.t('Watoto', 'Children'),
-          '${auth.children.length}',
-        ),
+        (locale.t('Watoto', 'Children'), '${auth.children.length}'),
       if (auth.contextLabel.trim().isNotEmpty)
         (locale.t('Muktadha', 'Context'), auth.contextLabel),
     ];
@@ -604,10 +610,7 @@ class _AccountScreenState extends State<AccountScreen> {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       child: Table(
-        columnWidths: const {
-          0: FlexColumnWidth(1.1),
-          1: FlexColumnWidth(1.6),
-        },
+        columnWidths: const {0: FlexColumnWidth(1.1), 1: FlexColumnWidth(1.6)},
         border: TableBorder(
           horizontalInside: BorderSide(
             color: context.palette.border.withValues(alpha: 0.9),
@@ -617,9 +620,7 @@ class _AccountScreenState extends State<AccountScreen> {
           for (var i = 0; i < rows.length; i++)
             TableRow(
               decoration: BoxDecoration(
-                color: i.isEven
-                    ? context.palette.chip
-                    : context.palette.card,
+                color: i.isEven ? context.palette.chip : context.palette.card,
               ),
               children: [
                 Padding(
@@ -666,8 +667,8 @@ class _AccountScreenState extends State<AccountScreen> {
     final appearance = themeMode.followsSystem
         ? locale.t('Fuata kifaa', 'Follow device')
         : themeMode.isDarkOf(context)
-            ? locale.t('Giza', 'Dark')
-            : locale.t('Nyeupe', 'Light');
+        ? locale.t('Giza', 'Dark')
+        : locale.t('Nyeupe', 'Light');
     final rows = <(String, String, VoidCallback)>[
       (
         locale.t('Lugha', 'Language'),
@@ -682,14 +683,8 @@ class _AccountScreenState extends State<AccountScreen> {
             context: context,
             title: locale.t('Muonekano', 'Appearance'),
             options: [
-              AppPickerOption(
-                id: 'light',
-                label: locale.t('Nyeupe', 'Light'),
-              ),
-              AppPickerOption(
-                id: 'dark',
-                label: locale.t('Giza', 'Dark'),
-              ),
+              AppPickerOption(id: 'light', label: locale.t('Nyeupe', 'Light')),
+              AppPickerOption(id: 'dark', label: locale.t('Giza', 'Dark')),
               AppPickerOption(
                 id: 'system',
                 label: locale.t('Fuata kifaa', 'Follow device'),
@@ -704,11 +699,7 @@ class _AccountScreenState extends State<AccountScreen> {
           });
         },
       ),
-      (
-        locale.t('Kuhusu', 'About'),
-        'ShuleXpert',
-        () => context.push('/about'),
-      ),
+      (locale.t('Kuhusu', 'About'), 'ShuleXpert', () => context.push('/about')),
     ];
 
     return ListView.separated(
@@ -792,10 +783,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       );
                     },
               title: Text(
-                locale.t(
-                  'Ingia kwa alama ya kidole',
-                  'Fingerprint login',
-                ),
+                locale.t('Ingia kwa alama ya kidole', 'Fingerprint login'),
                 style: TextStyle(
                   fontFamily: 'Century Gothic',
                   fontSize: 12.5,
@@ -814,10 +802,7 @@ class _AccountScreenState extends State<AccountScreen> {
               value: _appLock,
               onChanged: _toggleAppLock,
               title: Text(
-                locale.t(
-                  'Funga programu baada ya muda',
-                  'Lock app when idle',
-                ),
+                locale.t('Funga programu baada ya muda', 'Lock app when idle'),
                 style: TextStyle(
                   fontFamily: 'Century Gothic',
                   fontSize: 12.5,

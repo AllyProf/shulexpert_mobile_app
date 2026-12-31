@@ -8,6 +8,7 @@ import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_list_card.dart';
 import '../../../core/widgets/app_screen_scaffold.dart';
 import '../../../core/widgets/pressable.dart';
+import '../../../core/widgets/system_alerts_strip.dart';
 import '../../auth/data/auth_provider.dart';
 import '../../dashboard/presentation/widgets/home_chrome.dart';
 import '../../profile/presentation/account_screen.dart';
@@ -105,6 +106,24 @@ List<_Service> _services(BoardProvider b, LocaleProvider l) => [
       l.t('Utendaji', 'Scorecard'),
       '/staff/scorecard',
     ),
+  _Service(
+    Icons.calculate_rounded,
+    AppColors.primary,
+    l.t('Zana za Hisabati', 'Mathematics Toolkit'),
+    '/math-toolkit',
+  ),
+  _Service(
+    Icons.edit_note_rounded,
+    const Color(0xFF00897B),
+    l.t('Daftari langu', 'My Notebook'),
+    '/notebook',
+  ),
+  _Service(
+    Icons.view_in_ar_rounded,
+    const Color(0xFF5E35B1),
+    l.t('Kujifunza kwa 3D', 'Interactive Learning'),
+    '/learning',
+  ),
 ];
 
 /// Board home tabs. Bottom nav lives in [BoardShell] so module routes keep it.
@@ -462,6 +481,7 @@ class _BoardHomeTabState extends State<_BoardHomeTab> {
                           minHeight: 2,
                         ),
                       ),
+                    const SystemAlertsStrip(),
                     if (quick.isNotEmpty) ...[
                       HomeQuickCard(items: quick),
                       const SizedBox(height: 14),

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'api_exception.dart';
+import 'app_busy.dart';
 import 'session_events.dart';
 import 'token_store.dart';
 
@@ -60,16 +61,17 @@ class ApiClient {
     bool auth = true,
   }) {
     return _guard(() async {
+      final headers = await _headers(auth: auth);
       final res = await _http
-          .get(_uri(path, query), headers: await _headers(auth: auth))
+          .get(_uri(path, query), headers: headers)
           .timeout(ApiConfig.timeout);
-      return _decode(res, auth: auth, path: path);
+      return _handle(res, headers, path);
     });
   }
 
   /// Authenticated binary download (documents, files).
   Future<http.Response> getBytes(String absoluteUrl, {Duration? timeout}) {
-    return _guard(() async {
+    return _guardAction(absoluteUrl, () async {
       final headers = await _headers();
       headers['Accept'] = '*/*';
       headers.remove('Content-Type');
@@ -97,7 +99,7 @@ class ApiClient {
 
   /// Authenticated binary download via POST (e.g. bulk PDF).
   Future<http.Response> postBytes(String path, {Map<String, dynamic>? body}) {
-    return _guard(() async {
+    return _guardAction(path, () async {
       final headers = await _headers();
       headers['Accept'] = '*/*';
       final res = await _http
@@ -117,20 +119,32 @@ class ApiClient {
     });
   }
 
+  /// Completing [abort] cancels the request while it is still running.
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
     bool auth = true,
+    Duration? timeout,
+    Future<void>? abort,
   }) {
-    return _guard(() async {
-      final res = await _http
-          .post(
-            _uri(path),
-            headers: await _headers(auth: auth),
-            body: body == null ? null : jsonEncode(body),
-          )
-          .timeout(ApiConfig.timeout);
-      return _decode(res, auth: auth, path: path);
+    return _guardAction(path, () async {
+      final headers = await _headers(auth: auth);
+      final json = body == null ? null : jsonEncode(body);
+      Future<http.Response> send() async {
+        if (abort == null) {
+          return _http.post(_uri(path), headers: headers, body: json);
+        }
+        final req = http.AbortableRequest(
+          'POST',
+          _uri(path),
+          abortTrigger: abort,
+        )..headers.addAll(headers);
+        if (json != null) req.body = json;
+        return http.Response.fromStream(await _http.send(req));
+      }
+
+      final res = await send().timeout(timeout ?? ApiConfig.timeout);
+      return _handle(res, headers, path);
     });
   }
 
@@ -139,15 +153,16 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = true,
   }) {
-    return _guard(() async {
+    return _guardAction(path, () async {
+      final headers = await _headers(auth: auth);
       final res = await _http
           .put(
             _uri(path),
-            headers: await _headers(auth: auth),
+            headers: headers,
             body: body == null ? null : jsonEncode(body),
           )
           .timeout(ApiConfig.timeout);
-      return _decode(res, auth: auth, path: path);
+      return _handle(res, headers, path);
     });
   }
 
@@ -155,15 +170,16 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
   }) {
-    return _guard(() async {
+    return _guardAction(path, () async {
+      final headers = await _headers();
       final res = await _http
           .delete(
             _uri(path),
-            headers: await _headers(),
+            headers: headers,
             body: body == null ? null : jsonEncode(body),
           )
           .timeout(ApiConfig.timeout);
-      return _decode(res, path: path);
+      return _handle(res, headers, path);
     });
   }
 
@@ -172,7 +188,7 @@ class ApiClient {
     required Map<String, String> fields,
     List<http.MultipartFile> files = const [],
   }) {
-    return _guard(() async {
+    return _guardAction(path, () async {
       final req = http.MultipartRequest('POST', _uri(path));
       final headers = await _headers(auth: true);
       headers.remove('Content-Type');
@@ -180,9 +196,31 @@ class ApiClient {
       req.fields.addAll(fields);
       req.files.addAll(files);
       final streamed = await req.send().timeout(ApiConfig.timeout);
-      final res = await http.Response.fromStream(streamed);
-      return _decode(res, path: path);
+      final res = await http.Response.fromStream(
+        streamed,
+      ).timeout(ApiConfig.timeout);
+      return _handle(res, headers, path);
     });
+  }
+
+  /// Like [_guard], but blocks the screen while a user action is in flight.
+  Future<T> _guardAction<T>(String path, Future<T> Function() run) =>
+      AppBusy.forRequest(path, () => _guard(run));
+
+  /// Session errors only count when the request carried the token that is
+  /// still in use. A late reply from an earlier session is ignored.
+  Future<Map<String, dynamic>> _handle(
+    http.Response res,
+    Map<String, String> headers,
+    String path,
+  ) async {
+    var current = false;
+    final sent = headers['Authorization'];
+    if (sent != null && res.statusCode == 401) {
+      final token = await tokenStore.read();
+      current = token != null && sent == 'Bearer $token';
+    }
+    return _decode(res, auth: current, path: path);
   }
 
   Map<String, dynamic> _decode(

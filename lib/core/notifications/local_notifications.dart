@@ -1,9 +1,17 @@
 import 'dart:convert';
+import 'dart:ui' show Color;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'alarm_tones.dart';
+
+class NotebookAlarmException implements Exception {
+  final String message;
+  const NotebookAlarmException(this.message);
+  @override
+  String toString() => message;
+}
 
 /// Thin wrapper around system tray notifications (Android shade style).
 class LocalNotifications {
@@ -32,7 +40,14 @@ class LocalNotifications {
     if (_ready) return;
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
-      const InitializationSettings(android: android),
+      const InitializationSettings(
+        android: android,
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
       onDidReceiveNotificationResponse: (response) {
         onNotificationTap?.call(response.payload);
       },
@@ -143,10 +158,7 @@ class LocalNotifications {
             : null,
         // Do not set summaryText — Android shows it next to the app label and
         // caused "ShuleXpert ShuleXpert" in the notification shade.
-        styleInformation: BigTextStyleInformation(
-          body,
-          contentTitle: title,
-        ),
+        styleInformation: BigTextStyleInformation(body, contentTitle: title),
         audioAttributesUsage: alarm
             ? AudioAttributesUsage.alarm
             : AudioAttributesUsage.notification,
@@ -211,6 +223,113 @@ class LocalNotifications {
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
+    );
+  }
+
+  static Future<void> scheduleNotebook({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime when,
+    required String owner,
+    required String noteId,
+    bool urgent = false,
+    bool daily = false,
+    AlarmTone tone = AlarmTone.systemDefault,
+  }) async {
+    await init();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) {
+      final enabled = await android.requestNotificationsPermission();
+      if (enabled == false) {
+        throw const NotebookAlarmException(
+          'Allow notifications to set an alarm for this note.',
+        );
+      }
+    }
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (ios != null) {
+      final enabled = await ios.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      if (enabled == false) {
+        throw const NotebookAlarmException(
+          'Allow notifications to set an alarm for this note.',
+        );
+      }
+    }
+
+    final channelId = 'shulexpert_notebook_alarms_${tone.id}';
+    final sound = tone.rawSound == null
+        ? null
+        : RawResourceAndroidNotificationSound(tone.rawSound!);
+    await android?.createNotificationChannel(
+      AndroidNotificationChannel(
+        channelId,
+        'Notebook alarms · ${tone.labelEn}',
+        description: 'Alarms you set for your notes',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+        sound: sound,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      ),
+    );
+    final exact = android == null
+        ? true
+        : (await android.canScheduleExactNotifications() ?? false);
+    final heading = urgent ? 'Urgent: $title' : title;
+    await _plugin.zonedSchedule(
+      id,
+      heading,
+      body,
+      tz.TZDateTime.from(when, tz.local),
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          'Notebook alarms · ${tone.labelEn}',
+          channelDescription: 'Alarms you set for your notes',
+          importance: Importance.max,
+          priority: Priority.max,
+          category: AndroidNotificationCategory.alarm,
+          fullScreenIntent: true,
+          playSound: true,
+          enableVibration: true,
+          sound: sound,
+          color: urgent ? const Color(0xFFD32F2F) : null,
+          visibility: NotificationVisibility.private,
+          styleInformation: BigTextStyleInformation(
+            body,
+            contentTitle: heading,
+          ),
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBanner: true,
+          presentList: true,
+          presentSound: true,
+        ),
+      ),
+      androidScheduleMode: exact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: daily ? DateTimeComponents.time : null,
+      payload: jsonEncode({
+        'screen': 'notebook',
+        'owner': owner,
+        'noteId': noteId,
+      }),
     );
   }
 

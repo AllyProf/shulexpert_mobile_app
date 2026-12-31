@@ -7,6 +7,8 @@ import 'package:flutter/material.dart' show Icons;
 import '../../../core/api/api_exception.dart';
 import '../../../core/notifications/local_notifications.dart';
 import '../../../core/widgets/in_app_notifier.dart';
+import '../../../core/utils/relative_time.dart';
+import 'parent_alerts.dart';
 import 'parent_api.dart';
 
 class ParentProvider extends ChangeNotifier {
@@ -28,6 +30,10 @@ class ParentProvider extends ChangeNotifier {
   bool pocketMoneyEnabled = false;
   List<Map<String, dynamic>> resultCards = const [];
   List<Map<String, dynamic>> alerts = const [];
+  bool resultsVerified = false;
+
+  List<Map<String, dynamic>> get homeAlerts =>
+      mergeHomeAlerts(notifications, alerts);
   List<Map<String, dynamic>> serviceCards = const [];
 
   bool get hasAnnouncements {
@@ -43,7 +49,8 @@ class ParentProvider extends ChangeNotifier {
     if (direct != null) return direct;
     final features = d['features'];
     if (features is Map) {
-      final f = flag(features['announcements']) ??
+      final f =
+          flag(features['announcements']) ??
           flag(features['announcements_enabled']);
       if (f != null) return f;
     }
@@ -66,8 +73,7 @@ class ParentProvider extends ChangeNotifier {
     try {
       final svc = await api.services();
       _ingestServices(svc);
-      if (_payloadHasPocketMoney(svc) ||
-          _payloadHasPocketMoney(serviceCards)) {
+      if (_payloadHasPocketMoney(svc) || _payloadHasPocketMoney(serviceCards)) {
         enabled = true;
       }
     } catch (_) {}
@@ -107,12 +113,22 @@ class ParentProvider extends ChangeNotifier {
   int _lastUnreadResults = 0;
   Timer? _poller;
 
-  /// Newest notification that is still unread, or null when all are read.
-  Map<String, dynamic>? get latestUnread {
-    for (final n in notifications) {
-      if (_isUnread(n)) return n;
-    }
-    return null;
+  List<Map<String, dynamic>> _announcements = const [];
+
+  /// Updates the parent opened or swiped away from the home card.
+  final Set<String> _hiddenUpdates = <String>{};
+
+  /// New school updates for the home card. Empty means the card is hidden.
+  List<Map<String, dynamic>> get newUpdates => schoolUpdates(
+    unreadNotifications: notifications.where(_isUnread).toList(),
+    announcements: hasAnnouncements ? _announcements : const [],
+    hidden: _hiddenUpdates,
+  );
+
+  /// Takes [updates] off the home card. Anything newer still shows.
+  void hideUpdates(Iterable<Map<String, dynamic>> updates) {
+    _hiddenUpdates.addAll(updates.map(updateKey));
+    notifyListeners();
   }
 
   // ---- live refresh --------------------------------------------------------
@@ -120,7 +136,22 @@ class ParentProvider extends ChangeNotifier {
   /// Keeps the header badge and alert counts fresh while the app is open.
   void startAutoRefresh({Duration every = const Duration(seconds: 30)}) {
     _poller?.cancel();
-    _poller = Timer.periodic(every, (_) => loadNotifications(silent: true));
+    _poller = Timer.periodic(every, (timer) {
+      loadNotifications(silent: true);
+      // Announcements change rarely, so check them less often.
+      if (timer.tick % 4 == 0) refreshAnnouncements();
+    });
+  }
+
+  Future<void> refreshAnnouncements() async {
+    if (!hasAnnouncements) return;
+    try {
+      final a = await api.announcements();
+      final ad = (a['data'] as Map?)?.cast<String, dynamic>() ?? a;
+      _announcements = _asMaps(ad['announcements']);
+      unreadAnnouncements = _asInt(ad['unread_count']) ?? unreadAnnouncements;
+      notifyListeners();
+    } catch (_) {}
   }
 
   void stopAutoRefresh() {
@@ -144,21 +175,17 @@ class ParentProvider extends ChangeNotifier {
       final dash = await api.dashboard();
       dashboard = (dash['data'] as Map?)?.cast<String, dynamic>() ?? dash;
       resultCards = _asMaps(dashboard?['result_cards']);
-      alerts = _asMaps(dashboard?['alerts']);
+      final dashboardAlerts = _asMaps(dashboard?['alerts']);
+      await _loadPublishedResults();
+      alerts = tidyParentAlerts(dashboardAlerts, publishedCards: resultCards);
       final badges = dashboard?['badges'];
-      unreadAnnouncements = _asInt(dashboard?['unread_announcements']) ??
+      unreadAnnouncements =
+          _asInt(dashboard?['unread_announcements']) ??
           (badges is Map ? _asInt(badges['unread_announcements']) : null) ??
           unreadAnnouncements;
       await refreshPocketMoneyFlag();
       await loadNotifications(silent: true);
-      if (hasAnnouncements) {
-        try {
-          final a = await api.announcements();
-          final ad = (a['data'] as Map?)?.cast<String, dynamic>() ?? a;
-          unreadAnnouncements =
-              _asInt(ad['unread_count']) ?? unreadAnnouncements;
-        } catch (_) {}
-      }
+      await refreshAnnouncements();
     } on ApiException catch (e) {
       error = e.message;
     } catch (e) {
@@ -166,6 +193,20 @@ class ParentProvider extends ChangeNotifier {
     } finally {
       loadingDashboard = false;
       notifyListeners();
+    }
+  }
+
+  /// Home cards must match what the results screen can actually open.
+  Future<void> _loadPublishedResults() async {
+    try {
+      final res = await api.resultsHub();
+      final data = (res['data'] as Map?)?.cast<String, dynamic>() ?? res;
+      resultCards = sortNewestFirst(_asMaps(data['result_cards']));
+      resultsVerified = true;
+    } catch (_) {
+      // Keep the parent's notifications when results could not be checked.
+      resultCards = const [];
+      resultsVerified = false;
     }
   }
 
@@ -184,12 +225,17 @@ class ParentProvider extends ChangeNotifier {
 
       _announceNew(fromServer);
       final serverListedUnread = fromServer.where(_isUnread).length;
-      notifications = [
-        for (final n in fromServer)
-          _locallyRead.contains(_key(n))
-              ? {...n, 'is_viewed': true, 'is_read': true}
-              : n,
-      ];
+      notifications = tidyParentAlerts(
+        [
+          for (final n in fromServer)
+            _locallyRead.contains(_key(n))
+                ? {...n, 'is_viewed': true, 'is_read': true}
+                : n,
+        ],
+        publishedCards: resultCards,
+        hideUnreleased: resultsVerified,
+      );
+      resultCards = stampPublishTimes(resultCards, notifications);
 
       final serverUnread =
           _asInt(res['unread']) ??
@@ -280,9 +326,11 @@ class ParentProvider extends ChangeNotifier {
     final extra = fresh.length > 1 ? '  (+${fresh.length - 1})' : '';
     final title = '${first['title'] ?? 'New notification'}$extra';
     final message = '${first['message'] ?? first['body'] ?? ''}';
-    final source = '${first['source'] ?? first['type'] ?? first['screen'] ?? ''}'
-        .toLowerCase();
-    final isExam = source.contains('exam') ||
+    final source =
+        '${first['source'] ?? first['type'] ?? first['screen'] ?? ''}'
+            .toLowerCase();
+    final isExam =
+        source.contains('exam') ||
         source.contains('result') ||
         source.contains('published') ||
         title.toLowerCase().contains('exam') ||
@@ -301,7 +349,8 @@ class ParentProvider extends ChangeNotifier {
     );
 
     // Also raise a system tray notification (works when app is open/background).
-    final id = int.tryParse('${first['id']}') ??
+    final id =
+        int.tryParse('${first['id']}') ??
         DateTime.now().millisecondsSinceEpoch.remainder(100000);
     LocalNotifications.show(
       id: 7000 + (id % 1000),
@@ -315,6 +364,8 @@ class ParentProvider extends ChangeNotifier {
     stopAutoRefresh();
     _announced.clear();
     _locallyRead.clear();
+    _hiddenUpdates.clear();
+    _announcements = const [];
     _baselineDone = false;
     _resultsBaselineDone = false;
     _lastUnreadResults = 0;
@@ -327,6 +378,7 @@ class ParentProvider extends ChangeNotifier {
     unreadAnnouncements = 0;
     pocketMoneyEnabled = false;
     resultCards = const [];
+    resultsVerified = false;
     alerts = const [];
     serviceCards = const [];
     dashboard = null;
@@ -347,8 +399,7 @@ class ParentProvider extends ChangeNotifier {
   static const _noteSources = ['note', 'notes'];
   static const _paperSources = ['past_paper', 'past_papers'];
 
-  String _key(Map<String, dynamic> n) =>
-      '${n['source'] ?? n['type'] ?? ''}:${n['id']}';
+  String _key(Map<String, dynamic> n) => updateKey(n);
 
   bool _flagTrue(dynamic v) =>
       v == true || v == 1 || v == '1' || v == 'true' || v == 'yes';
@@ -484,20 +535,23 @@ class ParentProvider extends ChangeNotifier {
 
   List<Map<String, dynamic>> _asMaps(dynamic raw) {
     if (raw is! List) return const [];
-    return raw
-        .whereType<Map>()
-        .map((e) => e.cast<String, dynamic>())
-        .toList();
+    return raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
   }
 
   void _ingestServices(dynamic raw) {
     final found = <Map<String, dynamic>>[];
 
-    void add(Map<String, dynamic> m, {String section = '', String sectionTitle = ''}) {
+    void add(
+      Map<String, dynamic> m, {
+      String section = '',
+      String sectionTitle = '',
+    }) {
       final title = '${m['title'] ?? m['label'] ?? m['name'] ?? ''}'.trim();
-      final key = '${m['key'] ?? m['id'] ?? m['code'] ?? m['slug'] ?? ''}'.trim();
+      final key = '${m['key'] ?? m['id'] ?? m['code'] ?? m['slug'] ?? ''}'
+          .trim();
       final path =
-          '${m['path'] ?? m['web_path'] ?? m['route'] ?? m['href'] ?? ''}'.trim();
+          '${m['path'] ?? m['web_path'] ?? m['route'] ?? m['href'] ?? ''}'
+              .trim();
       if (path.isEmpty && key.isEmpty) return;
       if (title.isEmpty && path.isEmpty) return;
       found.add({
@@ -538,7 +592,8 @@ class ParentProvider extends ChangeNotifier {
             walk(list, section: section, sectionTitle: sectionTitle);
           }
         }
-        final looksLikeCard = v.containsKey('path') ||
+        final looksLikeCard =
+            v.containsKey('path') ||
             v.containsKey('web_path') ||
             (v.containsKey('key') && v.containsKey('title'));
         if (looksLikeCard &&

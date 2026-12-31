@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_screen_scaffold.dart';
 import '../../../core/widgets/pressable.dart';
+import '../../../core/widgets/system_alerts_strip.dart';
 import '../../auth/data/auth_provider.dart';
 import '../../dashboard/presentation/widgets/home_chrome.dart';
 import '../../profile/presentation/account_screen.dart';
@@ -134,6 +135,7 @@ class _StaffHomeTab extends StatelessWidget {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
                   children: [
+                    const SystemAlertsStrip(),
                     Text(
                       l.t('Kazi zilizokabidhiwa', 'Assigned functions'),
                       style: TextStyle(
@@ -217,6 +219,24 @@ class _StaffServicesTab extends StatelessWidget {
                 AppColors.primary,
                 l.t('Ingia kazini', 'Sign in'),
                 () => open(const TeacherSystemAttendanceScreen()),
+              ),
+              (
+                Icons.calculate_rounded,
+                AppColors.primary,
+                l.t('Zana za Hisabati', 'Mathematics Toolkit'),
+                () => context.push('/math-toolkit'),
+              ),
+              (
+                Icons.edit_note_rounded,
+                const Color(0xFF00897B),
+                l.t('Daftari langu', 'My Notebook'),
+                () => context.push('/notebook'),
+              ),
+              (
+                Icons.view_in_ar_rounded,
+                const Color(0xFF5E35B1),
+                l.t('Kujifunza kwa 3D', 'Interactive Learning'),
+                () => context.push('/learning'),
               ),
               (
                 Icons.checklist_rounded,

@@ -11,11 +11,18 @@ import 'core/l10n/locale_provider.dart';
 import 'core/notifications/local_notifications.dart';
 import 'core/notifications/session_alarms.dart';
 import 'core/router/app_router.dart';
+import 'core/services/phone_networks.dart';
 import 'core/services/push_notifications.dart';
+import 'core/services/system_alerts.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
+import 'core/widgets/ai_agent_button.dart';
 import 'core/widgets/app_lock_gate.dart';
+import 'core/widgets/app_update_gate.dart';
 import 'core/widgets/connectivity_banner.dart';
+import 'core/widgets/professional_loading_overlay.dart';
+import 'features/splash/presentation/splash_screen.dart';
+import 'features/ai/data/ai_api.dart';
 import 'features/auth/data/auth_api.dart';
 import 'features/auth/data/auth_provider.dart';
 import 'features/board/data/board_api.dart';
@@ -25,6 +32,8 @@ import 'features/parent/data/parent_api.dart';
 import 'features/teacher/data/teacher_api.dart';
 import 'features/teacher/data/teacher_provider.dart';
 import 'features/parent/data/parent_provider.dart';
+import 'features/super_admin/data/super_admin_api.dart';
+import 'features/super_admin/data/super_admin_provider.dart';
 import 'features/transport/data/transport_api.dart';
 import 'features/transport/data/transport_tracker_service.dart';
 import 'features/watchman/data/watchman_api.dart';
@@ -82,6 +91,7 @@ class ShuleXpertApp extends StatelessWidget {
           },
         ),
         Provider(create: (ctx) => AuthApi(ctx.read<ApiClient>())),
+        Provider(create: (ctx) => AiApi(ctx.read<ApiClient>())),
         Provider(create: (ctx) => ParentApi(ctx.read<ApiClient>())),
         ChangeNotifierProvider(
           create: (ctx) => AuthProvider(
@@ -112,6 +122,10 @@ class ShuleXpertApp extends StatelessWidget {
         Provider(create: (ctx) => WatchmanApi(ctx.read<ApiClient>())),
         Provider(create: (ctx) => HostelApi(ctx.read<ApiClient>())),
         Provider(create: (ctx) => TransportApi(ctx.read<ApiClient>())),
+        Provider(create: (ctx) => SuperAdminApi(ctx.read<ApiClient>())),
+        ChangeNotifierProvider(
+          create: (ctx) => SuperAdminProvider(ctx.read<SuperAdminApi>()),
+        ),
         ChangeNotifierProvider(
           create: (ctx) =>
               TransportTrackerService(ctx.read<TransportApi>()),
@@ -140,6 +154,8 @@ class _AppRootState extends State<_AppRoot> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       PushNotifications.instance.attachApiClient(context.read<ApiClient>());
+      SystemAlerts.instance.attach(context.read<ApiClient>());
+      PhoneNetworks.instance.load(context.read<ApiClient>());
       PushNotifications.instance.onOpen = _handlePushOpen;
     });
   }
@@ -165,6 +181,23 @@ class _AppRootState extends State<_AppRoot> {
           route = '/board';
         }
       }
+      if (route == '/support-tickets' ||
+          route.startsWith('/support-tickets')) {
+        if (auth.isSuperAdmin) {
+          final tid =
+              (data['ticket_id'] ?? data['ticketID'] ?? '').trim();
+          route = tid.isEmpty
+              ? '/super-admin/tickets'
+              : '/super-admin/tickets/$tid';
+        }
+      }
+      if (route.startsWith('/super-admin/tickets') && !auth.isSuperAdmin) {
+        route = PushNotifications.routeForPayload({
+          ...data,
+          'screen': 'support_tickets',
+        }) ??
+            '/support-tickets';
+      }
       if (route == '/announcements') {
         route = auth.isTeacher
             ? '/teacher/m/announcements'
@@ -176,6 +209,9 @@ class _AppRootState extends State<_AppRoot> {
                     auth.isStaff)
             ? '/staff/announcements'
             : '/parent-announcements';
+      }
+      if (auth.isSuperAdmin && route.startsWith('/super-admin')) {
+        context.read<SuperAdminProvider>().refreshUnread();
       }
       if (auth.isTeacher &&
           (route.contains('assignments') ||
@@ -211,7 +247,7 @@ class _AppRootState extends State<_AppRoot> {
 
     final theme = context.watch<ThemeModeProvider>();
     return MaterialApp.router(
-      title: 'ShuleXpert-EmCa Techonologies',
+      title: 'ShuleXpert',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
@@ -231,8 +267,18 @@ class _AppRootState extends State<_AppRoot> {
         SystemChrome.setSystemUIOverlayStyle(overlay);
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlay,
-          child: ConnectivityBanner(
-            child: AppLockGate(child: child ?? const SizedBox.shrink()),
+          child: SplashGate(
+            child: ConnectivityBanner(
+              child: AppLockGate(
+                child: AppUpdateGate(
+                  child: AppBusyOverlay(
+                    child: AiAgentOverlay(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         );
       },

@@ -8,8 +8,11 @@ import '../l10n/locale_provider.dart';
 import '../services/offline_attendance_queue.dart';
 import '../services/offline_gps_attendance_queue.dart';
 import '../services/offline_learning_portal_queue.dart';
+import '../services/offline_pending.dart';
+import '../services/offline_ticket_queue.dart';
 import '../theme/app_theme.dart';
 import 'app_feedback.dart';
+import '../../features/super_admin/data/super_admin_api.dart';
 import '../../features/teacher/data/teacher_api.dart';
 
 class ConnectivityBanner extends StatefulWidget {
@@ -22,17 +25,25 @@ class ConnectivityBanner extends StatefulWidget {
 
 class _ConnectivityBannerState extends State<ConnectivityBanner> {
   StreamSubscription<List<ConnectivityResult>>? _sub;
+  Timer? _tick;
   bool _offline = false;
+  int _pending = 0;
 
   @override
   void initState() {
     super.initState();
     _check();
+    _refreshPending();
+    _tick = Timer.periodic(const Duration(seconds: 8), (_) {
+      _refreshPending();
+      if (!_offline && _pending > 0) _flushQueue();
+    });
     _sub = Connectivity().onConnectivityChanged.listen((results) {
       final offline = results.every((r) => r == ConnectivityResult.none);
       if (!mounted) return;
       final wasOffline = _offline;
       if (offline != _offline) setState(() => _offline = offline);
+      _refreshPending();
       if (wasOffline && !offline) _flushQueue();
     });
   }
@@ -43,46 +54,58 @@ class _ConnectivityBannerState extends State<ConnectivityBanner> {
     if (mounted) setState(() => _offline = offline);
   }
 
+  Future<void> _refreshPending() async {
+    final n = await offlinePendingCount();
+    if (mounted) setState(() => _pending = n);
+  }
+
   Future<void> _flushQueue() async {
+    var total = 0;
+    var gpsRejected = 0;
     try {
       final api = context.read<TeacherApi>();
       final n = await OfflineAttendanceQueue.instance.flush(api);
       final gps = await OfflineGpsAttendanceQueue.instance.flush(api);
       final lp = await OfflineLearningPortalQueue.instance.flush(api);
-      if (!mounted) return;
-      final l = context.read<LocaleProvider>();
-      final total = n + gps.accepted + lp;
-      if (total <= 0 && gps.rejected <= 0) return;
-      showAppToast(
-        context,
-        l.t(
-          '$total rekodi zimesawazishwa baada ya intaneti'
-          '${gps.rejected > 0 ? ' (${gps.rejected} GPS imekataliwa)' : ''}'
-          '${lp > 0 ? ' · Learning Portal: $lp' : ''}',
-          '$total record(s) synced'
-          '${gps.rejected > 0 ? ' (${gps.rejected} GPS rejected)' : ''}'
-          '${lp > 0 ? ' · Learning Portal: $lp' : ''}',
-        ),
-      );
-    } catch (_) {
-      // TeacherApi may be absent for non-teacher sessions.
-    }
+      total += n + gps.accepted + lp;
+      gpsRejected = gps.rejected;
+    } catch (_) {}
+    try {
+      final api = context.read<SuperAdminApi>();
+      total += await OfflineTicketQueue.instance.flush(api);
+    } catch (_) {}
+    if (!mounted) return;
+    await _refreshPending();
+    if (total <= 0 && gpsRejected <= 0) return;
+    final l = context.read<LocaleProvider>();
+    showAppToast(
+      context,
+      l.t(
+        '$total zimetumwa baada ya intaneti'
+        '${gpsRejected > 0 ? ' ($gpsRejected GPS imekataliwa)' : ''}',
+        '$total sent after you came back online'
+        '${gpsRejected > 0 ? ' ($gpsRejected GPS rejected)' : ''}',
+      ),
+      animate: false,
+    );
   }
 
   @override
   void dispose() {
     _sub?.cancel();
+    _tick?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.watch<LocaleProvider>();
+    final show = _offline || _pending > 0;
     return Column(
       children: [
-        if (_offline)
+        if (show)
           Material(
-            color: AppColors.warning,
+            color: _offline ? AppColors.warning : AppColors.primary,
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -92,18 +115,34 @@ class _ConnectivityBannerState extends State<ConnectivityBanner> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.wifi_off_rounded, size: 18),
+                    Icon(
+                      _offline
+                          ? Icons.wifi_off_rounded
+                          : Icons.cloud_upload_rounded,
+                      size: 18,
+                      color: _offline ? null : Colors.white,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        l.t(
-                          'Hauna intaneti — baadhi ya vitendo vitawekwa kwenye foleni',
-                          "You're offline — some actions will queue",
-                        ),
-                        style: const TextStyle(
+                        _offline
+                            ? l.t(
+                                _pending > 0
+                                    ? 'Inasubiri kutumwa: $_pending'
+                                    : 'Hauna intaneti — vitendo vitawekwa kwenye foleni',
+                                _pending > 0
+                                    ? 'Waiting to send: $_pending'
+                                    : "You're offline — actions will wait to send",
+                              )
+                            : l.t(
+                                'Inasubiri kutumwa: $_pending',
+                                'Waiting to send: $_pending',
+                              ),
+                        style: TextStyle(
                           fontFamily: 'Century Gothic',
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
+                          color: _offline ? null : Colors.white,
                         ),
                       ),
                     ),

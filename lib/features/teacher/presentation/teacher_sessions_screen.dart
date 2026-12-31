@@ -47,11 +47,7 @@ BoxDecoration _card(BuildContext context) => BoxDecoration(
 class TeacherSessionsScreen extends StatefulWidget {
   final bool embedded;
   final VoidCallback? onBack;
-  const TeacherSessionsScreen({
-    super.key,
-    this.embedded = false,
-    this.onBack,
-  });
+  const TeacherSessionsScreen({super.key, this.embedded = false, this.onBack});
 
   @override
   State<TeacherSessionsScreen> createState() => _TeacherSessionsScreenState();
@@ -87,6 +83,14 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
       _doneKeys.contains(_doneKey(session));
 
   Future<void> _toggleDone(Map<String, dynamic> session) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Badilisha hali ya kipindi hiki?',
+      en: 'Change this session status?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     final key = _doneKey(session);
     final next = await SessionDoneStore.toggle(key);
@@ -577,12 +581,32 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
     final d = DateTime.tryParse(ymd);
     if (d == null) return ymd;
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     const sw = [
-      'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des',
+      'Jan',
+      'Feb',
+      'Mac',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     return '${d.day} ${(l.isSwahili ? sw : months)[d.month - 1]}';
   }
@@ -590,12 +614,22 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
   String _dayShort(LocaleProvider l, Map<String, dynamic> day) {
     final name = s(day['day']);
     const en = {
-      'Monday': 'Mon', 'Tuesday': 'Tue', 'Wednesday': 'Wed',
-      'Thursday': 'Thu', 'Friday': 'Fri', 'Saturday': 'Sat', 'Sunday': 'Sun',
+      'Monday': 'Mon',
+      'Tuesday': 'Tue',
+      'Wednesday': 'Wed',
+      'Thursday': 'Thu',
+      'Friday': 'Fri',
+      'Saturday': 'Sat',
+      'Sunday': 'Sun',
     };
     const sw = {
-      'Monday': 'Jtt', 'Tuesday': 'Jnn', 'Wednesday': 'Jtn',
-      'Thursday': 'Alh', 'Friday': 'Ijm', 'Saturday': 'Jmo', 'Sunday': 'Jpl',
+      'Monday': 'Jtt',
+      'Tuesday': 'Jnn',
+      'Wednesday': 'Jtn',
+      'Thursday': 'Alh',
+      'Friday': 'Ijm',
+      'Saturday': 'Jmo',
+      'Sunday': 'Jpl',
     };
     if (name.isNotEmpty) {
       return (l.isSwahili ? sw : en)[name] ?? name.substring(0, 3);
@@ -611,8 +645,12 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
     final name = s(day['day']);
     if (!l.isSwahili || name.isEmpty) return name.isEmpty ? '—' : name;
     const sw = {
-      'Monday': 'Jumatatu', 'Tuesday': 'Jumanne', 'Wednesday': 'Jumatano',
-      'Thursday': 'Alhamisi', 'Friday': 'Ijumaa', 'Saturday': 'Jumamosi',
+      'Monday': 'Jumatatu',
+      'Tuesday': 'Jumanne',
+      'Wednesday': 'Jumatano',
+      'Thursday': 'Alhamisi',
+      'Friday': 'Ijumaa',
+      'Saturday': 'Jumamosi',
       'Sunday': 'Jumapili',
     };
     return sw[name] ?? name;
@@ -672,11 +710,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
         : (_selectedDate ?? _today());
     final ok = await context.push<bool>(
       '/teacher/attendance',
-      extra: {
-        ...session,
-        'session_timetableID': id,
-        'attendance_date': date,
-      },
+      extra: {...session, 'session_timetableID': id, 'attendance_date': date},
     );
     if (ok == true && mounted) _fetch();
   }
@@ -737,11 +771,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
       try {
         final exists = await api.page(
           '/lesson-plans/check-exists',
-          query: {
-            'session_timetableID': id,
-            'date': date,
-            'lesson_date': date,
-          },
+          query: {'session_timetableID': id, 'date': date, 'lesson_date': date},
         );
         planId = asInt(
           exists['lesson_planID'] ??
@@ -800,11 +830,13 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
       markedDone: markedDone,
     );
     final task = asMap(session['task']);
-    final hasTask = task.isNotEmpty ||
+    final hasTask =
+        task.isNotEmpty ||
         session['has_approved_task'] == true ||
         session['can_view_task'] == true;
     // Prefer server flag; fall back to “no task yet”.
-    final canAssignTask = session['can_assign_task'] == true ||
+    final canAssignTask =
+        session['can_assign_task'] == true ||
         (session['can_assign_task'] == null && !hasTask);
 
     await showModalBottomSheet<void>(
@@ -830,9 +862,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(
-                  color: palette.isDark
-                      ? palette.border
-                      : Colors.transparent,
+                  color: palette.isDark ? palette.border : Colors.transparent,
                 ),
               ),
               clipBehavior: Clip.antiAlias,
@@ -905,9 +935,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                 top: Radius.circular(22),
               ),
               border: palette.isDark
-                  ? Border(
-                      top: BorderSide(color: palette.border),
-                    )
+                  ? Border(top: BorderSide(color: palette.border))
                   : null,
             ),
             child: SingleChildScrollView(
@@ -1035,14 +1063,14 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                     subtitle: canAssignTask
                         ? l.t('Weka kazi ya kipindi', 'Set a period task')
                         : hasTask
-                            ? l.t(
-                                'Kazi tayari ipo kwa kipindi hiki',
-                                'Task already set',
-                              )
-                            : l.t(
-                                'Haiwezi kuwekwa sasa',
-                                'Not available right now',
-                              ),
+                        ? l.t(
+                            'Kazi tayari ipo kwa kipindi hiki',
+                            'Task already set',
+                          )
+                        : l.t(
+                            'Haiwezi kuwekwa sasa',
+                            'Not available right now',
+                          ),
                     onTap: () {
                       Navigator.pop(ctx);
                       _assignTask(session);
@@ -1260,9 +1288,7 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                   final markedDone = _isMarkedDone(session);
                   return _SessionRow(
                     index: i,
-                    subject: s(
-                      session['subject_name'] ?? session['subject'],
-                    ),
+                    subject: s(session['subject_name'] ?? session['subject']),
                     klass: s(
                       session['class_label'] ??
                           [
@@ -1284,7 +1310,8 @@ class _TeacherSessionsScreenState extends State<TeacherSessionsScreen> {
                       markedDone: markedDone,
                     ),
                     markedDone: markedDone,
-                    hasTask: session['task'] is Map ||
+                    hasTask:
+                        session['task'] is Map ||
                         session['has_approved_task'] == true ||
                         session['can_view_task'] == true,
                     taskLabel: l.t('Kazi', 'Task'),
@@ -1353,9 +1380,7 @@ class _SessionRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: markedDone
-            ? _green.withValues(alpha: 0.12)
-            : palette.card,
+        color: markedDone ? _green.withValues(alpha: 0.12) : palette.card,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
@@ -1444,7 +1469,6 @@ class _SessionRow extends StatelessWidget {
     );
   }
 }
-
 
 class _DayChip extends StatelessWidget {
   final String label;

@@ -1,4 +1,14 @@
-enum UserRole { teacher, parent, academic, board, watchman, hostel, transport, staff }
+enum UserRole {
+  teacher,
+  parent,
+  academic,
+  board,
+  watchman,
+  hostel,
+  transport,
+  staff,
+  superAdmin,
+}
 
 extension UserRoleX on UserRole {
   String get storageKey => name;
@@ -21,6 +31,8 @@ extension UserRoleX on UserRole {
         return 'Afisa Usafiri';
       case UserRole.staff:
         return 'Mfanyakazi';
+      case UserRole.superAdmin:
+        return 'Msimamizi mkuu';
     }
   }
 
@@ -42,6 +54,8 @@ extension UserRoleX on UserRole {
         return 'Transport Officer';
       case UserRole.staff:
         return 'Staff';
+      case UserRole.superAdmin:
+        return 'Super Administrator';
     }
   }
 

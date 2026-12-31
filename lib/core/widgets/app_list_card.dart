@@ -15,7 +15,10 @@ class AppListCard extends StatelessWidget {
   final Color? statusColor;
   final IconData? statusIcon;
   final String? trailing;
+  final String? statusMeta;
+  final String? line2;
   final Widget? footer;
+  final bool compact;
   final VoidCallback? onTap;
 
   const AppListCard({
@@ -30,7 +33,10 @@ class AppListCard extends StatelessWidget {
     this.statusColor,
     this.statusIcon,
     this.trailing,
+    this.statusMeta,
+    this.line2,
     this.footer,
+    this.compact = false,
     this.onTap,
   });
 
@@ -58,13 +64,15 @@ class AppListCard extends StatelessWidget {
     ].join(' · ');
     final hasStatus = status != null && status!.isNotEmpty;
 
+    final pad = compact ? 12.0 : 14.0;
+    final iconSize = compact ? 44.0 : 52.0;
     return Pressable(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        padding: EdgeInsets.symmetric(horizontal: pad, vertical: compact ? 10 : 14),
         decoration: BoxDecoration(
           color: palette.card,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(compact ? 16 : 18),
           border: Border.all(color: palette.border, width: 0.8),
           boxShadow: palette.isDark
               ? const []
@@ -80,15 +88,15 @@ class AppListCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 52,
-              height: 52,
+              width: iconSize,
+              height: iconSize,
               decoration: BoxDecoration(
                 color: iconBg ?? accent.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(compact ? 12 : 14),
               ),
-              child: Icon(icon, color: accent, size: 26),
+              child: Icon(icon, color: accent, size: compact ? 22 : 26),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,36 +108,50 @@ class AppListCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Century Gothic',
-                      fontSize: 16,
+                      fontSize: compact ? 15 : 16,
                       fontWeight: FontWeight.w700,
                       color: palette.text,
-                      height: 1.2,
+                      height: 1.15,
                     ),
                   ),
                   if (details.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       details,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Century Gothic',
-                        fontSize: 13,
+                        fontSize: compact ? 12 : 13,
                         color: palette.muted,
-                        height: 1.2,
+                        height: 1.15,
+                      ),
+                    ),
+                  ],
+                  if (line2 != null && line2!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      line2!.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Century Gothic',
+                        fontSize: compact ? 12 : 13,
+                        color: palette.muted,
+                        height: 1.15,
                       ),
                     ),
                   ],
                   if (hasStatus) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         Icon(
                           statusIcon ?? Icons.check_circle_rounded,
-                          size: 15,
+                          size: 14,
                           color: ok,
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             status!,
@@ -137,17 +159,36 @@ class AppListCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: 'Century Gothic',
-                              fontSize: 13,
+                              fontSize: compact ? 12 : 13,
                               fontWeight: FontWeight.w600,
                               color: ok,
-                              height: 1.2,
+                              height: 1.15,
                             ),
                           ),
                         ),
+                        if (statusMeta != null &&
+                            statusMeta!.trim().isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              statusMeta!.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                fontFamily: 'Century Gothic',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: palette.muted,
+                                height: 1.15,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
-                  if (footer != null) ...[const SizedBox(height: 8), footer!],
+                  if (footer != null) ...[const SizedBox(height: 6), footer!],
                 ],
               ),
             ),

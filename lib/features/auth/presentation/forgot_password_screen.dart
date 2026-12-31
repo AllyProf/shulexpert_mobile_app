@@ -12,6 +12,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/app_form_fields.dart';
 import '../../../core/widgets/app_screen_scaffold.dart';
+import '../../../core/widgets/phone_network_badge.dart';
 import '../data/auth_api.dart';
 
 /// Result after a successful password reset (returned via [context.pop]).
@@ -938,51 +939,61 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
             const SizedBox(height: 14),
             AppFieldLabel(l.t('Jibu', 'Answer')),
-            TextField(
-              key: ValueKey('fp-answer-${q.key}'),
+            PhoneNetworkField(
               controller: _answerCtrl,
-              autofocus: true,
-              enabled: !_busy,
-              keyboardType: _keyboardFor(q.key),
-              textCapitalization:
-                  (q.key == 'first_name' || q.key == 'last_name')
-                      ? TextCapitalization.words
-                      : TextCapitalization.none,
-              textInputAction: TextInputAction.done,
-              autocorrect: q.key == 'first_name' || q.key == 'last_name',
-              enableSuggestions: q.key == 'first_name' || q.key == 'last_name',
-              autofillHints: const [],
-              onChanged: _onAnswerChanged,
-              onSubmitted: (_) {
-                if (!_busy && _liveStatus == 'correct') _nextIdentity();
-              },
-              maxLength: isPhone ? 10 : null,
-              inputFormatters: isPhone
-                  ? [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(10),
-                    ]
-                  : (q.key == 'first_name' || q.key == 'last_name')
-                      ? [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r"[A-Za-zÀ-ÿ '\-]"),
-                          ),
-                        ]
-                      : null,
-              decoration: _loginLikeDecoration(
-                hint: isPhone
-                    ? l.t('mf. 0616775800', 'e.g. 0616775800')
-                    : isDob
-                        ? 'YYYY-MM-DD'
-                        : l.t('Weka jibu', 'Type your answer'),
-                suffix: isDob
-                    ? IconButton(
-                        onPressed: _busy ? null : _pickDob,
-                        icon: const Icon(Icons.calendar_today_rounded),
-                      )
-                    : null,
-              ).copyWith(counterText: isPhone ? '' : null),
-              style: _fieldStyle,
+              builder: (context, networkSuffix) => TextField(
+                key: ValueKey('fp-answer-${q.key}'),
+                controller: _answerCtrl,
+                autofocus: true,
+                enabled: !_busy,
+                keyboardType: _keyboardFor(q.key),
+                textCapitalization:
+                    (q.key == 'first_name' || q.key == 'last_name')
+                        ? TextCapitalization.words
+                        : TextCapitalization.none,
+                textInputAction: TextInputAction.done,
+                autocorrect: q.key == 'first_name' || q.key == 'last_name',
+                enableSuggestions:
+                    q.key == 'first_name' || q.key == 'last_name',
+                autofillHints: const [],
+                onChanged: _onAnswerChanged,
+                onSubmitted: (_) {
+                  if (!_busy && _liveStatus == 'correct') _nextIdentity();
+                },
+                maxLength: isPhone ? 10 : null,
+                inputFormatters: isPhone
+                    ? [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ]
+                    : (q.key == 'first_name' || q.key == 'last_name')
+                        ? [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r"[A-Za-zÀ-ÿ '\-]"),
+                            ),
+                          ]
+                        : null,
+                decoration: _loginLikeDecoration(
+                  hint: isPhone
+                      ? l.t('mf. 0616775800', 'e.g. 0616775800')
+                      : isDob
+                          ? 'YYYY-MM-DD'
+                          : l.t('Weka jibu', 'Type your answer'),
+                  suffix: isDob
+                      ? IconButton(
+                          onPressed: _busy ? null : _pickDob,
+                          icon: const Icon(Icons.calendar_today_rounded),
+                        )
+                      : isPhone
+                          ? networkSuffix
+                          : null,
+                ).copyWith(
+                  counterText: isPhone ? '' : null,
+                  suffixIconConstraints:
+                      isPhone ? kPhoneNetworkSuffixConstraints : null,
+                ),
+                style: _fieldStyle,
+              ),
             ),
             _liveBadge(l),
             const SizedBox(height: 20),

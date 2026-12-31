@@ -11,8 +11,12 @@ class AppPickerOption {
   final IconData? icon;
   final Color? iconColor;
   final Color? iconBg;
+  final Widget? leading;
+  final bool selected;
 
   const AppPickerOption({
+    this.leading,
+    this.selected = false,
     required this.id,
     required this.label,
     this.subtitle,
@@ -133,7 +137,7 @@ class _AppPickerSheetBodyState extends State<_AppPickerSheetBody> {
     final keyboard = media.viewInsets.bottom;
     final baseHeight =
         media.size.height * (_searchFocused || keyboard > 0 ? 0.92 : 0.72);
-    final anyIcons = filtered.any((o) => o.icon != null);
+    final anyIcons = filtered.any((o) => o.icon != null || o.leading != null);
     final sheet = context.palette.sheet;
 
     return AnimatedPadding(
@@ -263,19 +267,27 @@ class _AppPickerSheetBodyState extends State<_AppPickerSheetBody> {
                               horizontal: 16,
                               vertical: 4,
                             ),
-                            leading: opt.icon == null
-                                ? null
-                                : CircleAvatar(
-                                    radius: 22,
-                                    backgroundColor:
-                                        opt.iconBg ??
-                                        color.withValues(alpha: 0.12),
-                                    child: Icon(
-                                      opt.icon,
-                                      color: color,
-                                      size: 22,
-                                    ),
-                                  ),
+                            leading:
+                                opt.leading ??
+                                (opt.icon == null
+                                    ? null
+                                    : CircleAvatar(
+                                        radius: 22,
+                                        backgroundColor:
+                                            opt.iconBg ??
+                                            color.withValues(alpha: 0.12),
+                                        child: Icon(
+                                          opt.icon,
+                                          color: color,
+                                          size: 22,
+                                        ),
+                                      )),
+                            trailing: opt.selected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: AppColors.primary,
+                                  )
+                                : null,
                             title: Text(
                               opt.label,
                               style: TextStyle(
@@ -468,7 +480,8 @@ class _AsyncSearchPickerBodyState extends State<_AsyncSearchPickerBody> {
                   ? null
                   : CircleAvatar(
                       radius: 22,
-                      backgroundColor: opt.iconBg ?? color.withValues(alpha: 0.12),
+                      backgroundColor:
+                          opt.iconBg ?? color.withValues(alpha: 0.12),
                       child: Icon(opt.icon, color: color, size: 22),
                     ),
               title: Text(

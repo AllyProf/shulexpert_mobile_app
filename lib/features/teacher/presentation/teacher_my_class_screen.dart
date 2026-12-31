@@ -133,7 +133,7 @@ class _TeacherMyClassScreenState extends State<TeacherMyClassScreen> {
       }
     }
     if (actions.isEmpty) {
-      showAppToast(context, l.t('Hakuna vitendo', 'No actions'));
+      showAppToast(context, l.t('Hakuna vitendo', 'No actions'), animate: false);
       return;
     }
 
@@ -340,7 +340,7 @@ class _TeacherMyClassScreenState extends State<TeacherMyClassScreen> {
         await _signatureSheet(signature);
         break;
       default:
-        showAppToast(context, l.t('Haipatikani', 'Not available'));
+        showAppToast(context, l.t('Haipatikani', 'Not available'), animate: false);
     }
   }
 
@@ -546,11 +546,36 @@ class _TeacherMyClassScreenState extends State<TeacherMyClassScreen> {
                   s(item['subclass_name']),
                 ].where((e) => e.isNotEmpty).join(' ');
           final students = asInt(item['student_count']) ?? 0;
+          final absent = asInt(
+                item['absent_today'] ??
+                    item['absentees'] ??
+                    item['absent_count'],
+              ) ??
+              0;
+          final unpaid = asInt(
+                item['unpaid_fees'] ??
+                    item['debtors'] ??
+                    item['fee_defaulters'] ??
+                    item['unpaid_count'],
+              ) ??
+              0;
+          final notes = asInt(
+                item['behaviour_notes'] ??
+                    item['black_book'] ??
+                    item['character_notes'] ??
+                    item['discipline_count'],
+              ) ??
+              0;
           return _SimpleCard(
             leading: Icons.class_rounded,
             color: _green,
             title: name.isEmpty ? l.t('Darasa', 'Class') : name,
             subtitle: l.t('$students wanafunzi', '$students students'),
+            radar: _ClassRadar(
+              absent: absent,
+              unpaid: unpaid,
+              notes: notes,
+            ),
             trailing: Text(
               l.t('Simamia', 'Manage'),
               style: const TextStyle(
@@ -627,11 +652,79 @@ class TeacherMyClassManageScreen extends StatelessWidget {
 
 // ---- shared simple card (no AppListCard / Pressable quirks) ---------------
 
+class _ClassRadar extends StatelessWidget {
+  final int absent;
+  final int unpaid;
+  final int notes;
+
+  const _ClassRadar({
+    required this.absent,
+    required this.unpaid,
+    required this.notes,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.watch<LocaleProvider>();
+    Widget chip(Color color, IconData icon, String label) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: color),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Century Gothic',
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          chip(
+            const Color(0xFFC62828),
+            Icons.person_off_rounded,
+            l.t('Hawapo $absent', '$absent absent'),
+          ),
+          chip(
+            const Color(0xFFEF6C00),
+            Icons.payments_rounded,
+            l.t('Deni $unpaid', '$unpaid unpaid'),
+          ),
+          chip(
+            const Color(0xFF6A1B9A),
+            Icons.menu_book_rounded,
+            l.t('Tabia $notes', '$notes notes'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SimpleCard extends StatelessWidget {
   final IconData leading;
   final Color color;
   final String title;
   final String? subtitle;
+  final Widget? radar;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -640,6 +733,7 @@ class _SimpleCard extends StatelessWidget {
     required this.color,
     required this.title,
     this.subtitle,
+    this.radar,
     this.trailing,
     this.onTap,
   });
@@ -700,6 +794,7 @@ class _SimpleCard extends StatelessWidget {
                         ),
                       ),
                     ],
+                    if (radar != null) radar!,
                   ],
                 ),
               ),

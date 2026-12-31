@@ -552,6 +552,7 @@ class _ChildSubjectsPageState extends State<_ChildSubjectsPage> {
       inline
           ? locale.t('Inafungua faili…', 'Opening file…')
           : locale.t('Inapakua faili…', 'Downloading file…'),
+      animate: false,
     );
 
     try {

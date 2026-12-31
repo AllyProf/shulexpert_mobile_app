@@ -49,7 +49,10 @@ class StaffShell extends StatelessWidget {
     final state = GoRouterState.of(context);
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: child,
+      body: RoleNavInset(
+        active: !RoleBottomNav.keyboardOpen(context),
+        child: child,
+      ),
       bottomNavigationBar: RoleBottomNav.keyboardOpen(context)
           ? null
           : RoleBottomNav(

@@ -9,6 +9,7 @@ import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/app_picker_sheet.dart';
 import '../../../core/widgets/app_sheet_field.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/widgets/system_alerts_strip.dart';
 import '../../board/presentation/board_widgets.dart';
 import '../../dashboard/presentation/widgets/home_chrome.dart';
 import '../../shell/presentation/role_bottom_nav.dart';
@@ -25,16 +26,27 @@ const _blue = Color(0xFF1565C0);
 /// Watchman shell — same 5-slot nav as teacher:
 /// Home | Services | Register(center) | Visitors | Profile
 class WatchmanHomeScreen extends StatefulWidget {
-  const WatchmanHomeScreen({super.key});
+  final int initialTab;
+  const WatchmanHomeScreen({super.key, this.initialTab = 0});
 
   @override
   State<WatchmanHomeScreen> createState() => _WatchmanHomeScreenState();
 }
 
 class _WatchmanHomeScreenState extends State<WatchmanHomeScreen> {
-  int _index = 0;
+  late int _index = widget.initialTab == 2 ? 0 : widget.initialTab.clamp(0, 4);
   final _homeKey = GlobalKey<_WatchmanHomeTabState>();
   final _visitorsKey = GlobalKey<WatchmanVisitorsScreenState>();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialTab == 2) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openRegister();
+      });
+    }
+  }
 
   void _goHome() => setState(() => _index = 0);
 
@@ -245,6 +257,7 @@ class _WatchmanHomeTabState extends State<_WatchmanHomeTab> {
                                 minHeight: 2,
                               ),
                             ),
+                          const SystemAlertsStrip(),
                           HomeQuickCard(
                             items: [
                               (

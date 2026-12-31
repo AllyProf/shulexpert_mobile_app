@@ -9,6 +9,7 @@ import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/app_screen_scaffold.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../board/presentation/board_widgets.dart';
+import '../../shell/presentation/role_bottom_nav.dart';
 import '../data/hostel_api.dart';
 import 'hostel_widgets.dart';
 
@@ -207,6 +208,14 @@ class HostelRollCallScreenState extends State<HostelRollCallScreen> {
       return;
     }
 
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi mahudhurio ya bweni?',
+      en: 'Save this roll call?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final res = await context.read<HostelApi>().saveRollCall(
@@ -276,7 +285,8 @@ class HostelRollCallScreenState extends State<HostelRollCallScreen> {
         permCount++;
       }
     }
-    final unmarkedCount = students.length - presentCount - absentCount - permCount;
+    final unmarkedCount =
+        students.length - presentCount - absentCount - permCount;
 
     return AppScreenScaffold(
       title: l.t('Mahudhurio ya Bweni', 'Hostel Roll Call'),
@@ -318,7 +328,11 @@ class HostelRollCallScreenState extends State<HostelRollCallScreen> {
               _load(soft: true);
             }
           },
-          icon: const Icon(Icons.calendar_today_rounded, color: Colors.white, size: 20),
+          icon: const Icon(
+            Icons.calendar_today_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
         ),
       ],
       body: _loading && _data == null
@@ -501,7 +515,9 @@ class HostelRollCallScreenState extends State<HostelRollCallScreen> {
                     16,
                     widget.embedded
                         ? 34
-                        : 12 + MediaQuery.paddingOf(context).bottom,
+                        : 12 +
+                              MediaQuery.paddingOf(context).bottom +
+                              RoleNavInset.clearOf(context),
                   ),
                   decoration: BoxDecoration(
                     color: palette.card,
@@ -632,7 +648,10 @@ class _RollCallStudentCard extends StatelessWidget {
             ? palette.card
             : (isDark
                   ? fill.withValues(alpha: 0.42)
-                  : Color.alphaBlend(fill.withValues(alpha: 0.28), Colors.white)),
+                  : Color.alphaBlend(
+                      fill.withValues(alpha: 0.28),
+                      Colors.white,
+                    )),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: fill ?? palette.border,

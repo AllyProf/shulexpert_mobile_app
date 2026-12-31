@@ -9,6 +9,7 @@ import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/app_list_card.dart';
 import '../../../core/widgets/app_picker_sheet.dart';
 import '../../../core/widgets/app_sheet_field.dart';
+import '../../shell/presentation/role_bottom_nav.dart';
 import '../data/board_api.dart';
 import '../data/board_provider.dart';
 import 'board_widgets.dart';
@@ -422,7 +423,9 @@ class _BoardMessageDetailScreenState extends State<BoardMessageDetailScreen> {
                   12,
                   8,
                   8,
-                  8 + MediaQuery.of(ctx).padding.bottom,
+                  8 +
+                      MediaQuery.of(ctx).padding.bottom +
+                      RoleNavInset.clearOf(ctx),
                 ),
                 decoration: BoxDecoration(
                   color: ctx.palette.sheet,

@@ -137,9 +137,36 @@ class _TeacherResultsScreenState extends State<TeacherResultsScreen> {
       final data = asMap(res['data'] ?? res);
       final exams = asMaps(data['examinations'] ?? data['exams']);
       if (!mounted) return;
+      final ordered = [...exams]
+        ..sort((a, b) {
+          DateTime? stamp(Map<String, dynamic> e) {
+            for (final key in const [
+              'published_at',
+              'exam_date',
+              'created_at',
+              'updated_at',
+              'date',
+            ]) {
+              final t = DateTime.tryParse('${e[key] ?? ''}');
+              if (t != null) return t;
+            }
+            return null;
+          }
+
+          final da = stamp(a);
+          final db = stamp(b);
+          if (da != null || db != null) {
+            return (db ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(
+              da ?? DateTime.fromMillisecondsSinceEpoch(0),
+            );
+          }
+          final ia = asInt(a['examID'] ?? a['id']) ?? 0;
+          final ib = asInt(b['examID'] ?? b['id']) ?? 0;
+          return ib.compareTo(ia);
+        });
       setState(() {
-        _exams = exams;
-        _exam = exams.isEmpty ? null : exams.first;
+        _exams = ordered;
+        _exam = ordered.isEmpty ? null : ordered.first;
       });
       if (_exam == null) {
         setState(() => _loading = false);
@@ -205,6 +232,7 @@ class _TeacherResultsScreenState extends State<TeacherResultsScreen> {
                     'Safiri ${rows.length} zimepatikana',
                     '${rows.length} row(s) parsed',
                   ),
+            animate: false,
           );
           if (mounted) {
             await showItemDetail(
@@ -324,6 +352,14 @@ class _TeacherResultsScreenState extends State<TeacherResultsScreen> {
       );
       return;
     }
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi matokeo haya?',
+      en: 'Save these results?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final res = await context.read<TeacherApi>().saveResults(

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/app_busy.dart';
 import '../../features/teacher/data/teacher_api.dart';
 
 /// Queues Learning Portal mutations while offline, then flushes on reconnect.
@@ -42,7 +43,9 @@ class OfflineLearningPortalQueue {
 
   Future<int> pendingCount() async => (await _load()).length;
 
-  Future<int> flush(TeacherApi api) async {
+  Future<int> flush(TeacherApi api) => AppBusy.silent(() => _flush(api));
+
+  Future<int> _flush(TeacherApi api) async {
     final items = await _load();
     if (items.isEmpty) return 0;
     final remaining = <Map<String, dynamic>>[];

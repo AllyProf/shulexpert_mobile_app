@@ -19,6 +19,7 @@ import '../../../core/widgets/app_screen_scaffold.dart';
 import '../../../core/widgets/app_sheet_field.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../board/presentation/board_widgets.dart';
+import '../../shell/presentation/role_bottom_nav.dart';
 import '../data/teacher_api.dart';
 import 'teacher_kit.dart';
 import 'teacher_learning_portal_quiz_builder.dart';
@@ -95,9 +96,7 @@ class _TeacherLearningPortalScreenState
       if (!mounted) return;
       if (res['success'] == false) {
         throw FormError(
-          s(res['message']).isEmpty
-              ? s(res['error'])
-              : s(res['message']),
+          s(res['message']).isEmpty ? s(res['error']) : s(res['message']),
         );
       }
       final data = asMap(res['data'] ?? res);
@@ -118,7 +117,8 @@ class _TeacherLearningPortalScreenState
   Map<String, dynamic> get _placement => asMap(_data?['placement']);
 
   List<Map<String, dynamic>> get _classes => asMaps(_placement['classes']);
-  List<Map<String, dynamic>> get _subclasses => asMaps(_placement['subclasses']);
+  List<Map<String, dynamic>> get _subclasses =>
+      asMaps(_placement['subclasses']);
   List<Map<String, dynamic>> get _subjects => asMaps(_placement['subjects']);
 
   Future<void> _queueOrRun({
@@ -140,6 +140,7 @@ class _TeacherLearningPortalScreenState
           'Imewekwa foleni — itatumwa ukiwa online',
           'Queued — will sync when online',
         ),
+        animate: false,
       );
       return;
     }
@@ -165,6 +166,7 @@ class _TeacherLearningPortalScreenState
             'Hakuna intaneti — imewekwa foleni',
             'Offline — queued for later',
           ),
+          animate: false,
         );
         return;
       }
@@ -224,13 +226,9 @@ class _TeacherLearningPortalScreenState
     bool optional = false,
   }) async {
     final options = <AppPickerOption>[
-      if (optional)
-        AppPickerOption(id: '', label: '—'),
+      if (optional) AppPickerOption(id: '', label: '—'),
       for (final m in items)
-        AppPickerOption(
-          id: '${asInt(m[idKey]) ?? ''}',
-          label: s(m[labelKey]),
-        ),
+        AppPickerOption(id: '${asInt(m[idKey]) ?? ''}', label: s(m[labelKey])),
     ];
     final picked = await showAppPickerSheet(
       context: context,
@@ -317,10 +315,7 @@ class _TeacherLearningPortalScreenState
               set(() => subjectId = v);
             },
           ),
-          BoardTextField(
-            label: l.t('Kichwa', 'Title'),
-            controller: title,
-          ),
+          BoardTextField(label: l.t('Kichwa', 'Title'), controller: title),
           BoardTextField(
             label: l.t('Maelezo', 'Body'),
             controller: body,
@@ -353,10 +348,7 @@ class _TeacherLearningPortalScreenState
               url.text.trim().isEmpty &&
               picked == null) {
             throw FormError(
-              l.t(
-                'Weka maelezo, faili au kiungo',
-                'Add body, file or link',
-              ),
+              l.t('Weka maelezo, faili au kiungo', 'Add body, file or link'),
             );
           }
           final fields = <String, Object?>{
@@ -370,10 +362,7 @@ class _TeacherLearningPortalScreenState
           if (await _isOffline()) {
             if (picked != null) {
               throw FormError(
-                l.t(
-                  'Pakia faili ukiwa online',
-                  'Upload files while online',
-                ),
+                l.t('Pakia faili ukiwa online', 'Upload files while online'),
               );
             }
             await OfflineLearningPortalQueue.instance.enqueue({
@@ -403,7 +392,7 @@ class _TeacherLearningPortalScreenState
         },
       );
       if (msg != null && mounted) {
-        showAppToast(context, msg);
+        _showSaved(msg);
         await _load(soft: true);
       }
     } finally {
@@ -468,14 +457,8 @@ class _TeacherLearningPortalScreenState
               set(() => subjectId = v);
             },
           ),
-          BoardTextField(
-            label: l.t('Kichwa', 'Title'),
-            controller: title,
-          ),
-          BoardTextField(
-            label: l.t('Mwandishi', 'Author'),
-            controller: author,
-          ),
+          BoardTextField(label: l.t('Kichwa', 'Title'), controller: title),
+          BoardTextField(label: l.t('Mwandishi', 'Author'), controller: author),
           BoardTextField(
             label: l.t('Maelezo', 'Description'),
             controller: desc,
@@ -516,10 +499,7 @@ class _TeacherLearningPortalScreenState
           }
           if (await _isOffline() && picked != null) {
             throw FormError(
-              l.t(
-                'Pakia faili ukiwa online',
-                'Upload files while online',
-              ),
+              l.t('Pakia faili ukiwa online', 'Upload files while online'),
             );
           }
           final fields = <String, Object?>{
@@ -559,7 +539,7 @@ class _TeacherLearningPortalScreenState
         },
       );
       if (msg != null && mounted) {
-        showAppToast(context, msg);
+        _showSaved(msg);
         await _load(soft: true);
       }
     } finally {
@@ -599,16 +579,22 @@ class _TeacherLearningPortalScreenState
     );
     if (!mounted) return;
     if (msg != null) {
-      showAppToast(context, msg);
+      _showSaved(msg);
       await _refreshPending();
       await _load(soft: true);
     }
   }
 
+  /// Work kept for later is not a success yet, so it shows as text.
+  void _showSaved(String msg) => showAppToast(
+    context,
+    msg,
+    animate: !const {'Queued', 'Imewekwa foleni'}.contains(msg),
+  );
+
   Future<void> _openAttempt(Map<String, dynamic> row) async {
     final quizId = asInt(row['quizID'] ?? row['quiz_id'] ?? row['_quizID']);
-    final attemptId =
-        asInt(row['attemptID'] ?? row['attempt_id'] ?? row['id']);
+    final attemptId = asInt(row['attemptID'] ?? row['attempt_id'] ?? row['id']);
     if (quizId == null || attemptId == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -752,85 +738,85 @@ class _TeacherLearningPortalScreenState
                   Expanded(
                     child: TabBarView(
                       children: [
-                      _MaterialList(
-                        items: notes,
-                        empty: l.t('Hakuna noti', 'No notes yet'),
-                        onRefresh: () => _load(soft: true),
-                        canUpdate: _canUpdate,
-                        canDelete: _canDelete,
-                        onToggle: (id) => _queueOrRun(
-                          action: 'toggle_note',
-                          payload: {'id': id},
-                          online: () async {
-                            await _api.toggleLearningNote(id);
-                          },
+                        _MaterialList(
+                          items: notes,
+                          empty: l.t('Hakuna noti', 'No notes yet'),
+                          onRefresh: () => _load(soft: true),
+                          canUpdate: _canUpdate,
+                          canDelete: _canDelete,
+                          onToggle: (id) => _queueOrRun(
+                            action: 'toggle_note',
+                            payload: {'id': id},
+                            online: () async {
+                              await _api.toggleLearningNote(id);
+                            },
+                          ),
+                          onDelete: (id) => _queueOrRun(
+                            action: 'delete_note',
+                            payload: {'id': id},
+                            online: () async {
+                              await _api.deleteLearningNote(id);
+                            },
+                          ),
                         ),
-                        onDelete: (id) => _queueOrRun(
-                          action: 'delete_note',
-                          payload: {'id': id},
-                          online: () async {
-                            await _api.deleteLearningNote(id);
-                          },
+                        _MaterialList(
+                          items: books,
+                          empty: l.t('Hakuna faili', 'No files yet'),
+                          icon: Icons.menu_book_rounded,
+                          color: _teal,
+                          onRefresh: () => _load(soft: true),
+                          canUpdate: _canUpdate,
+                          canDelete: _canDelete,
+                          onToggle: (id) => _queueOrRun(
+                            action: 'toggle_book',
+                            payload: {'id': id},
+                            online: () async {
+                              await _api.toggleLearningBook(id);
+                            },
+                          ),
+                          onDelete: (id) => _queueOrRun(
+                            action: 'delete_book',
+                            payload: {'id': id},
+                            online: () async {
+                              await _api.deleteLearningBook(id);
+                            },
+                          ),
                         ),
-                      ),
-                      _MaterialList(
-                        items: books,
-                        empty: l.t('Hakuna faili', 'No files yet'),
-                        icon: Icons.menu_book_rounded,
-                        color: _teal,
-                        onRefresh: () => _load(soft: true),
-                        canUpdate: _canUpdate,
-                        canDelete: _canDelete,
-                        onToggle: (id) => _queueOrRun(
-                          action: 'toggle_book',
-                          payload: {'id': id},
-                          online: () async {
-                            await _api.toggleLearningBook(id);
-                          },
+                        _QuizList(
+                          items: quizzes,
+                          empty: l.t('Hakuna majaribio', 'No quizzes yet'),
+                          onRefresh: () => _load(soft: true),
+                          canUpdate: _canUpdate,
+                          canDelete: _canDelete,
+                          onToggle: (id) => _queueOrRun(
+                            action: 'toggle_quiz',
+                            payload: {'id': id},
+                            online: () async {
+                              await _api.toggleLearningQuiz(id);
+                            },
+                          ),
+                          onDelete: (id) => _queueOrRun(
+                            action: 'delete_quiz',
+                            payload: {'id': id},
+                            online: () async {
+                              await _api.deleteLearningQuiz(id);
+                            },
+                          ),
+                          onEdit: (id) => _addQuiz(quizId: id),
+                          onExport: (id) => _export(quizId: id),
                         ),
-                        onDelete: (id) => _queueOrRun(
-                          action: 'delete_book',
-                          payload: {'id': id},
-                          online: () async {
-                            await _api.deleteLearningBook(id);
-                          },
+                        _ResultsList(
+                          items: results,
+                          empty: l.t('Hakuna majaribio', 'No attempts yet'),
+                          onRefresh: () => _load(soft: true),
+                          onOpen: _openAttempt,
                         ),
-                      ),
-                      _QuizList(
-                        items: quizzes,
-                        empty: l.t('Hakuna majaribio', 'No quizzes yet'),
-                        onRefresh: () => _load(soft: true),
-                        canUpdate: _canUpdate,
-                        canDelete: _canDelete,
-                        onToggle: (id) => _queueOrRun(
-                          action: 'toggle_quiz',
-                          payload: {'id': id},
-                          online: () async {
-                            await _api.toggleLearningQuiz(id);
-                          },
-                        ),
-                        onDelete: (id) => _queueOrRun(
-                          action: 'delete_quiz',
-                          payload: {'id': id},
-                          online: () async {
-                            await _api.deleteLearningQuiz(id);
-                          },
-                        ),
-                        onEdit: (id) => _addQuiz(quizId: id),
-                        onExport: (id) => _export(quizId: id),
-                      ),
-                      _ResultsList(
-                        items: results,
-                        empty: l.t('Hakuna majaribio', 'No attempts yet'),
-                        onRefresh: () => _load(soft: true),
-                        onOpen: _openAttempt,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
     );
   }
 
@@ -859,11 +845,7 @@ class _TeacherLearningPortalScreenState
     for (final q in quizzes) {
       final qid = asInt(q['quizID'] ?? q['quiz_id'] ?? q['id']);
       for (final a in asMaps(q['attempts'])) {
-        out.add({
-          ...a,
-          '_quizID': qid,
-          'quiz_title': s(q['title']),
-        });
+        out.add({...a, '_quizID': qid, 'quiz_title': s(q['title'])});
       }
     }
     return out;
@@ -997,10 +979,10 @@ bool _isPublished(Map<String, dynamic> m) =>
     s(m['status']).toLowerCase() == 'published';
 
 Widget _publishStatusIcon(bool published) => Icon(
-      published ? Icons.check_circle_rounded : Icons.cancel_rounded,
-      color: published ? _green : AppColors.error,
-      size: 22,
-    );
+  published ? Icons.check_circle_rounded : Icons.cancel_rounded,
+  color: published ? _green : AppColors.error,
+  size: 22,
+);
 
 /// `true` / `false` / `null` (unknown / manual unmarked).
 bool? _answerCorrectness(Map<String, dynamic> q) {
@@ -1055,7 +1037,9 @@ class _MaterialList extends StatelessWidget {
     final published = _isPublished(m);
     final fileUrl = s(m['file_url']);
     final link = s(m['external_url']);
-    final title = s(m['title']).isEmpty ? l.t('Kitendo', 'Actions') : s(m['title']);
+    final title = s(m['title']).isEmpty
+        ? l.t('Kitendo', 'Actions')
+        : s(m['title']);
 
     final action = await _showPortalActions(
       context: context,
@@ -1236,7 +1220,9 @@ class _QuizList extends StatelessWidget {
     final id = asInt(m['quizID'] ?? m['quiz_id'] ?? m['id']);
     if (id == null) return;
     final published = _isPublished(m);
-    final title = s(m['title']).isEmpty ? l.t('Jaribio', 'Quiz') : s(m['title']);
+    final title = s(m['title']).isEmpty
+        ? l.t('Jaribio', 'Quiz')
+        : s(m['title']);
 
     final action = await _showPortalActions(
       context: context,
@@ -1462,9 +1448,10 @@ class _ResultsList extends StatelessWidget {
                 ),
               ),
               subtitle: Text(
-                [quiz, if (score.isNotEmpty) score]
-                    .where((e) => e.isNotEmpty)
-                    .join(' · '),
+                [
+                  quiz,
+                  if (score.isNotEmpty) score,
+                ].where((e) => e.isNotEmpty).join(' · '),
                 style: TextStyle(
                   fontFamily: 'Century Gothic',
                   fontSize: 11.5,
@@ -1553,7 +1540,9 @@ class _AttemptReviewScreenState extends State<_AttemptReviewScreen> {
   }
 
   bool _isManual(Map<String, dynamic> q) {
-    if (q['is_manual'] == true || q['is_manual'] == 1 || q['is_manual'] == '1') {
+    if (q['is_manual'] == true ||
+        q['is_manual'] == 1 ||
+        q['is_manual'] == '1') {
       return true;
     }
     final type = s(q['question_type'] ?? q['type']).toLowerCase();
@@ -1572,9 +1561,9 @@ class _AttemptReviewScreenState extends State<_AttemptReviewScreen> {
     setState(() => _loading = true);
     try {
       final res = await context.read<TeacherApi>().learningQuizAttempt(
-            quizId: widget.quizId,
-            attemptId: widget.attemptId,
-          );
+        quizId: widget.quizId,
+        attemptId: widget.attemptId,
+      );
       if (!mounted) return;
       final data = asMap(res['data'] ?? res);
       final questions = _extractQuestions(data);
@@ -1625,9 +1614,18 @@ class _AttemptReviewScreenState extends State<_AttemptReviewScreen> {
       return;
     }
 
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi alama?',
+      en: 'Save these marks?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
-    final offline = (await Connectivity().checkConnectivity())
-        .every((r) => r == ConnectivityResult.none);
+    final offline = (await Connectivity().checkConnectivity()).every(
+      (r) => r == ConnectivityResult.none,
+    );
     if (offline) {
       await OfflineLearningPortalQueue.instance.enqueue({
         'action': 'mark_attempt',
@@ -1638,17 +1636,17 @@ class _AttemptReviewScreenState extends State<_AttemptReviewScreen> {
       });
       if (!mounted) return;
       setState(() => _saving = false);
-      showAppToast(context, l.t('Imewekwa foleni', 'Queued for sync'));
+      showAppToast(context, l.t('Imewekwa foleni', 'Queued for sync'), animate: false);
       return;
     }
 
     try {
       final res = await context.read<TeacherApi>().markLearningAttempt(
-            quizId: widget.quizId,
-            attemptId: widget.attemptId,
-            marks: marks,
-            feedback: feedback.isEmpty ? null : feedback,
-          );
+        quizId: widget.quizId,
+        attemptId: widget.attemptId,
+        marks: marks,
+        feedback: feedback.isEmpty ? null : feedback,
+      );
       if (!mounted) return;
       if (res['success'] == false) {
         throw FormError(
@@ -1713,12 +1711,7 @@ class _AttemptReviewScreenState extends State<_AttemptReviewScreen> {
               children: [
                 Expanded(
                   child: ListView(
-                    padding: EdgeInsets.fromLTRB(
-                      12,
-                      12,
-                      12,
-                      canSave ? 12 : 28,
-                    ),
+                    padding: EdgeInsets.fromLTRB(12, 12, 12, canSave ? 12 : 28),
                     children: [
                       Container(
                         width: double.infinity,
@@ -1800,7 +1793,12 @@ class _AttemptReviewScreenState extends State<_AttemptReviewScreen> {
                     top: false,
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                      padding: EdgeInsets.fromLTRB(
+                        12,
+                        8,
+                        12,
+                        12 + RoleNavInset.clearOf(context),
+                      ),
                       decoration: BoxDecoration(
                         color: palette.card,
                         border: Border(top: BorderSide(color: palette.border)),
@@ -1916,7 +1914,10 @@ class _QuestionReviewCard extends StatelessWidget {
               if (type.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: palette.chip,
                     borderRadius: BorderRadius.circular(8),
@@ -1936,7 +1937,11 @@ class _QuestionReviewCard extends StatelessWidget {
               if (correctness == true)
                 const Icon(Icons.check_circle_rounded, color: _green, size: 24)
               else if (correctness == false)
-                const Icon(Icons.cancel_rounded, color: AppColors.error, size: 24)
+                const Icon(
+                  Icons.cancel_rounded,
+                  color: AppColors.error,
+                  size: 24,
+                )
               else if (manual)
                 Text(
                   l.t('Andika', 'Manual'),
@@ -2003,14 +2008,19 @@ class _QuestionReviewCard extends StatelessWidget {
               ),
             ),
           ],
-          if (manual && canUpdate && markCtrl != null && feedbackCtrl != null) ...[
+          if (manual &&
+              canUpdate &&
+              markCtrl != null &&
+              feedbackCtrl != null) ...[
             const SizedBox(height: 12),
             BoardTextField(
               label: maxPts.isEmpty
                   ? l.t('Alama', 'Marks')
                   : '${l.t('Alama', 'Marks')} (max $maxPts)',
               controller: markCtrl!,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
             ),
             const SizedBox(height: 10),
             BoardTextField(

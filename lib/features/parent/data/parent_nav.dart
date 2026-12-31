@@ -204,7 +204,7 @@ void toastControlNumber(
                 'Control number imezalishwa kikamilifu.',
                 'Control number generated.',
               ));
-  showAppToast(context, msg);
+  showAppToast(context, msg, animate: !already);
 }
 
 Color parentServiceColor(String section, String key) {

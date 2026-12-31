@@ -88,6 +88,14 @@ class WatchmanVisitorsScreenState extends State<WatchmanVisitorsScreen> {
   }
 
   Future<void> _signIn(Map<String, dynamic> v) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Mruhusu mgeni huyu kuingia?',
+      en: 'Sign this visitor in?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final id = asInt(v['visitorID']);
     if (id == null) return;
     final api = context.read<WatchmanApi>();
@@ -100,7 +108,9 @@ class WatchmanVisitorsScreenState extends State<WatchmanVisitorsScreen> {
       if (!mounted) return;
       showAppToast(
         context,
-        s(res['message']).isEmpty ? l.t('Ameingia', 'Signed in') : s(res['message']),
+        s(res['message']).isEmpty
+            ? l.t('Ameingia', 'Signed in')
+            : s(res['message']),
       );
       await _load(soft: true);
     } catch (e) {
@@ -110,6 +120,14 @@ class WatchmanVisitorsScreenState extends State<WatchmanVisitorsScreen> {
   }
 
   Future<void> _signOut(Map<String, dynamic> v) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Mtoe mgeni huyu?',
+      en: 'Sign this visitor out?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final id = asInt(v['visitorID']);
     if (id == null) return;
     final api = context.read<WatchmanApi>();
@@ -146,11 +164,7 @@ class WatchmanVisitorsScreenState extends State<WatchmanVisitorsScreen> {
       onBack: widget.onBack,
       floatingActionButton: widget.onRegister == null
           ? null
-          : boardFab(
-              context,
-              l.t('Sajili', 'Register'),
-              widget.onRegister!,
-            ),
+          : boardFab(context, l.t('Sajili', 'Register'), widget.onRegister!),
       body: Column(
         children: [
           Padding(

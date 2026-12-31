@@ -16,7 +16,6 @@ import '../../board/presentation/board_widgets.dart';
 import '../data/teacher_api.dart';
 import 'teacher_kit.dart';
 
-
 TextStyle _tBold(BuildContext context) => TextStyle(
   fontFamily: 'Century Gothic',
   fontSize: 15,
@@ -901,6 +900,14 @@ class _TeacherLessonSessionHubScreenState
   }
 
   Future<void> _sendPlan(int id) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Tuma mpango huu wa somo?',
+      en: 'Send this lesson plan?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     try {
       final res = await context.read<TeacherApi>().send(
@@ -1746,9 +1753,18 @@ class _TeacherLessonPlanFormScreenState
     'supervisor_signature': '',
   };
 
-  Future<void> _save() async {
+  Future<void> _save({bool confirm = true}) async {
     final l = context.read<LocaleProvider>();
     final api = context.read<TeacherApi>();
+    if (confirm &&
+        !await confirmAction(
+          context,
+          sw: 'Hifadhi mpango wa somo?',
+          en: 'Save this lesson plan?',
+        )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       if (_planId != null) {
@@ -1789,9 +1805,17 @@ class _TeacherLessonPlanFormScreenState
   }
 
   Future<void> _send() async {
+    if (!await confirmAction(
+      context,
+      sw: 'Tuma mpango huu wa somo?',
+      en: 'Send this lesson plan?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final l = context.read<LocaleProvider>();
     if (_planId == null) {
-      await _save();
+      await _save(confirm: false);
       if (_planId == null) return;
     }
     try {
@@ -1906,7 +1930,10 @@ class _TeacherLessonPlanFormScreenState
             ),
           ),
           const SizedBox(height: 16),
-          _sectionTitle(context, l.t('Uwezo na shughuli', 'Competences & activities')),
+          _sectionTitle(
+            context,
+            l.t('Uwezo na shughuli', 'Competences & activities'),
+          ),
           BoardTextField(
             label: l.t('Uwezo mkuu', 'Main competence'),
             controller: _mainCompetence,

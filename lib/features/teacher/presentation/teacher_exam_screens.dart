@@ -493,9 +493,8 @@ class _TeacherAddResultsScreenState extends State<TeacherAddResultsScreen> {
     final q = _query.trim().toLowerCase();
     if (q.isEmpty) return _rows;
     return _rows.where((r) {
-      final hay =
-          '${r.name} ${r.indexNo} ${r.marks} ${r.grade} ${r.remark}'
-              .toLowerCase();
+      final hay = '${r.name} ${r.indexNo} ${r.marks} ${r.grade} ${r.remark}'
+          .toLowerCase();
       return hay.contains(q);
     }).toList();
   }
@@ -618,10 +617,7 @@ class _TeacherAddResultsScreenState extends State<TeacherAddResultsScreen> {
 
     final exam = match(_exams, examId, const ['examID', 'id']);
     final klass = match(_classes, classId, const ['classID', 'id']);
-    final subclass = match(_subclasses, subclassId, const [
-      'subclassID',
-      'id',
-    ]);
+    final subclass = match(_subclasses, subclassId, const ['subclassID', 'id']);
     final subject = match(_subjects, subjectId, const [
       'subjectID',
       'subject_id',
@@ -702,7 +698,8 @@ class _TeacherAddResultsScreenState extends State<TeacherAddResultsScreen> {
       for (final r in marksRows) {
         final id = asInt(r['studentID'] ?? r['student_id'] ?? r['id']);
         if (id == null) continue;
-        final m = r['marks'] ??
+        final m =
+            r['marks'] ??
             r['total_marks'] ??
             r['exam_marks'] ??
             r['score'] ??
@@ -815,6 +812,14 @@ class _TeacherAddResultsScreenState extends State<TeacherAddResultsScreen> {
       );
       return;
     }
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi matokeo haya?',
+      en: 'Save these results?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final res = await context.read<TeacherApi>().saveResults(
@@ -1161,8 +1166,7 @@ class _TeacherAddResultsScreenState extends State<TeacherAddResultsScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    onPressed:
-                        _saving || _enteredCount == 0 ? null : _save,
+                    onPressed: _saving || _enteredCount == 0 ? null : _save,
                     child: _saving
                         ? const SizedBox(
                             width: 22,
@@ -1335,8 +1339,8 @@ class _AddResultStudentCard extends StatelessWidget {
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: statusColor?.withValues(alpha: 0.4) ??
-                          palette.border,
+                      color:
+                          statusColor?.withValues(alpha: 0.4) ?? palette.border,
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
@@ -1699,6 +1703,14 @@ class _TeacherSuperviseAttendanceScreenState
           _query['date'],
     );
     if (examId == null || subjectId == null || date.isEmpty) return;
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi mahudhurio ya mtihani?',
+      en: 'Save exam attendance?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final res = await context.read<TeacherApi>().saveExamAttendance(
@@ -1985,13 +1997,13 @@ class _TeacherExamPapersScreenState extends State<TeacherExamPapersScreen>
       asMaps(_data?['examinations'] ?? _data?['exams']);
 
   int? _paperId(Map<String, dynamic> paper) => asInt(
-        paper['examPaperID'] ??
-            paper['exam_paper_id'] ??
-            paper['exam_paperID'] ??
-            paper['paperID'] ??
-            paper['paper_id'] ??
-            paper['id'],
-      );
+    paper['examPaperID'] ??
+        paper['exam_paper_id'] ??
+        paper['exam_paperID'] ??
+        paper['paperID'] ??
+        paper['paper_id'] ??
+        paper['id'],
+  );
 
   /// View/download whenever a real paper id exists, unless API explicitly
   /// says there is no file (`has_file: false` and `can_download: false`).
@@ -2093,11 +2105,7 @@ class _TeacherExamPapersScreenState extends State<TeacherExamPapersScreen>
       );
       return;
     }
-    await downloadAndOpen(
-      context,
-      path,
-      filename: name,
-    );
+    await downloadAndOpen(context, path, filename: name);
   }
 
   Future<void> _openEditSheet(Map<String, dynamic> paper) async {
@@ -2943,10 +2951,7 @@ class _TeacherExamPapersScreenState extends State<TeacherExamPapersScreen>
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             AppEmptyState(
-              title: l.t(
-                'Hakuna slot zinazosubiri',
-                'No pending slots',
-              ),
+              title: l.t('Hakuna slot zinazosubiri', 'No pending slots'),
               imageHeight: 180,
               actionLabel: l.t('Pakia', 'Upload'),
               onAction: () => _openUploadSheet(),
@@ -3558,7 +3563,8 @@ class _TeacherExamPaperApprovalsScreenState
                         Expanded(
                           child: AppSheetField(
                             label: l.t('Mwaka', 'Year'),
-                            value: year == null ||
+                            value:
+                                year == null ||
                                     year == 'all' ||
                                     '$year' == 'all'
                                 ? l.t('Yote', 'All')
@@ -3566,10 +3572,7 @@ class _TeacherExamPaperApprovalsScreenState
                             placeholder: l.t('Chagua', 'Choose'),
                             onTap: () async {
                               final items = <Map<String, dynamic>>[
-                                {
-                                  'year': 'all',
-                                  'label': l.t('Yote', 'All'),
-                                },
+                                {'year': 'all', 'label': l.t('Yote', 'All')},
                                 if (years.isEmpty)
                                   for (
                                     var y = DateTime.now().year + 1;
@@ -4138,6 +4141,14 @@ class _TeacherExamAttendanceDetailScreenState
           widget.assignment['subjectID'] ?? widget.assignment['subject_id'],
         );
     if (examId == null || subjectId == null) return;
+    if (!await confirmAction(
+      context,
+      sw: 'Hifadhi mahudhurio ya mtihani?',
+      en: 'Save exam attendance?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final res = await context.read<TeacherApi>().saveInvigilatorAttendance(

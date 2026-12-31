@@ -6,6 +6,24 @@ import '../../../core/l10n/locale_provider.dart';
 import '../../shell/presentation/role_bottom_nav.dart';
 import '../data/board_provider.dart';
 
+List<NavSpec> boardNavSpecs(LocaleProvider locale, int unread) => [
+  NavSpec(Icons.home_rounded, locale.t('Nyumbani', 'Home')),
+  NavSpec(Icons.apps_rounded, locale.t('Huduma', 'Services')),
+  NavSpec(
+    Icons.mail_rounded,
+    locale.t('Ujumbe', 'Messages'),
+    center: true,
+    badge: unread,
+  ),
+  NavSpec(Icons.event_outlined, locale.t('Mikutano', 'Meetings')),
+  NavSpec(Icons.person_outline_rounded, locale.t('Akaunti', 'Account')),
+];
+
+void goBoardTab(BuildContext context, int i) {
+  context.go('/board?tab=$i');
+  context.read<BoardProvider>().refreshUnread();
+}
+
 /// Persistent board chrome: keeps [RoleBottomNav] while nested `/board/...`
 /// module screens are pushed on top of the home tabs.
 class BoardShell extends StatefulWidget {
@@ -48,8 +66,10 @@ class _BoardShellState extends State<BoardShell> with WidgetsBindingObserver {
   int _navIndex(GoRouterState state) {
     final path = state.uri.path;
     if (path == '/board') {
-      return (int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0)
-          .clamp(0, 4);
+      return (int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0).clamp(
+        0,
+        4,
+      );
     }
     if (path.startsWith('/board/messages')) return 2;
     if (path.startsWith('/board/meetings')) return 3;
@@ -64,32 +84,21 @@ class _BoardShellState extends State<BoardShell> with WidgetsBindingObserver {
     final routerState = GoRouterState.of(context);
     final index = _navIndex(routerState);
 
-    final nav = [
-      NavSpec(Icons.home_rounded, locale.t('Nyumbani', 'Home')),
-      NavSpec(Icons.apps_rounded, locale.t('Huduma', 'Services')),
-      NavSpec(
-        Icons.mail_rounded,
-        locale.t('Ujumbe', 'Messages'),
-        center: true,
-        badge: board.unreadMessages,
-      ),
-      NavSpec(Icons.event_outlined, locale.t('Mikutano', 'Meetings')),
-      NavSpec(Icons.person_outline_rounded, locale.t('Akaunti', 'Account')),
-    ];
+    final nav = boardNavSpecs(locale, board.unreadMessages);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: widget.child,
+      body: RoleNavInset(
+        active: !RoleBottomNav.keyboardOpen(context),
+        child: widget.child,
+      ),
       bottomNavigationBar: RoleBottomNav.keyboardOpen(context)
           ? null
           : RoleBottomNav(
-        items: nav,
-        index: index,
-        onTap: (i) {
-          context.go('/board?tab=$i');
-          context.read<BoardProvider>().refreshUnread();
-        },
-      ),
+              items: nav,
+              index: index,
+              onTap: (i) => goBoardTab(context, i),
+            ),
     );
   }
 }

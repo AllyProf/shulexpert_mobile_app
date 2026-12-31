@@ -58,6 +58,7 @@ bool teacherMenuCovers(CapModule m) {
     'black_book',
     'my_class',
     'student_leave',
+    'performance',
   };
   return covered.contains(m.norm);
 }

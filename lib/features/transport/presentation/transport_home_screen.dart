@@ -9,6 +9,7 @@ import '../../../core/l10n/locale_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_screen_scaffold.dart';
+import '../../../core/widgets/system_alerts_strip.dart';
 import '../../auth/data/auth_provider.dart';
 import '../../board/presentation/board_widgets.dart';
 import '../../dashboard/presentation/widgets/home_chrome.dart';
@@ -64,6 +65,27 @@ List<(IconData, Color, String, VoidCallback)> transportServiceItems(
       l.t('Ripoti', 'Reports'),
       () => context.push('/transport/reports'),
     ),
+    if (!asModule)
+      (
+        Icons.calculate_rounded,
+        AppColors.primary,
+        l.t('Zana za Hisabati', 'Mathematics Toolkit'),
+        () => context.push('/math-toolkit'),
+      ),
+    if (!asModule)
+      (
+        Icons.edit_note_rounded,
+        const Color(0xFF00897B),
+        l.t('Daftari langu', 'My Notebook'),
+        () => context.push('/notebook'),
+      ),
+    if (!asModule)
+      (
+        Icons.view_in_ar_rounded,
+        const Color(0xFF5E35B1),
+        l.t('Kujifunza kwa 3D', 'Interactive Learning'),
+        () => context.push('/learning'),
+      ),
     for (final mod in auth.assignedModules)
       if (!mod.isTransport && !asModule && !mod.matches('announcements'))
         (
@@ -378,6 +400,7 @@ class _TransportHomeTabState extends State<_TransportHomeTab> {
                             110,
                           ),
                           children: [
+                            const SystemAlertsStrip(),
                             HomeQuickCard(
                               items: [
                                 (

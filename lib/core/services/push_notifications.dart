@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../notifications/local_notifications.dart';
 import 'gps_device_key_store.dart';
+import 'system_alerts.dart';
 
 /// Top-level background handler (must be a top-level / static function).
 @pragma('vm:entry-point')
@@ -42,11 +43,7 @@ class PushNotifications {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
     final messaging = FirebaseMessaging.instance;
-    await messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    await messaging.requestPermission(alert: true, badge: true, sound: true);
     await messaging.setForegroundNotificationPresentationOptions(
       alert: true,
       badge: true,
@@ -73,6 +70,7 @@ class PushNotifications {
   }
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
+    _refreshSystemAlerts(message.data);
     final n = message.notification;
     final title = n?.title ?? '${message.data['title'] ?? 'ShuleXpert'}';
     final body = n?.body ?? '${message.data['body'] ?? ''}';
@@ -87,7 +85,16 @@ class PushNotifications {
   }
 
   void _onMessageOpened(RemoteMessage message) {
+    _refreshSystemAlerts(message.data);
     _openData(message.data);
+  }
+
+  void _refreshSystemAlerts(Map<String, dynamic> data) {
+    final screen = '${data['screen'] ?? ''}'.toLowerCase();
+    final event = '${data['event'] ?? ''}'.toLowerCase();
+    if (screen == 'system_alerts' || event.startsWith('system_alert')) {
+      SystemAlerts.instance.refresh();
+    }
   }
 
   void _onLocalTap(String? payload) {
@@ -117,9 +124,7 @@ class PushNotifications {
     try {
       final decoded = jsonDecode(payload);
       if (decoded is Map) {
-        return {
-          for (final e in decoded.entries) '${e.key}': '${e.value}',
-        };
+        return {for (final e in decoded.entries) '${e.key}': '${e.value}'};
       }
     } catch (_) {}
     return const {};
@@ -130,6 +135,9 @@ class PushNotifications {
     switch (roleName.trim().toLowerCase()) {
       case 'teacher':
         return 'teacher';
+      case 'superadmin':
+      case 'super_admin':
+        return 'superadmin';
       case 'board':
         return 'board';
       case 'hostel':
@@ -184,8 +192,9 @@ class PushNotifications {
         ? await GpsDeviceKeyStore.instance.deviceName()
         : deviceName.trim();
     final role = appRoleFor(appRole);
-    final platform =
-        defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+    final platform = defaultTargetPlatform == TargetPlatform.iOS
+        ? 'ios'
+        : 'android';
     try {
       await client.post(
         '/device-token',
@@ -242,10 +251,7 @@ class PushNotifications {
     try {
       await client.post(
         '/device-token/unregister',
-        body: {
-          'token': token,
-          'disable_notifications': true,
-        },
+        body: {'token': token, 'disable_notifications': true},
       );
       debugPrint('FCM: notifications disabled for token');
     } catch (e) {
@@ -253,10 +259,7 @@ class PushNotifications {
       try {
         await _client?.delete(
           '/device-token',
-          body: {
-            'token': token,
-            'disable_notifications': true,
-          },
+          body: {'token': token, 'disable_notifications': true},
         );
       } catch (_) {}
     }
@@ -268,6 +271,15 @@ class PushNotifications {
     debugPrint('FCM: token preserved across logout');
   }
 
+  static String _schoolTicketRoute(Map<String, String> data) {
+    final tid = (data['ticket_id'] ?? data['ticketID'] ?? '').trim();
+    if (tid.isEmpty) return '/support-tickets';
+    return Uri(
+      path: '/support-tickets',
+      queryParameters: {'ticket_id': tid},
+    ).toString();
+  }
+
   /// Resolve `data.screen` / `data.event` to an in-app route.
   static String? routeForPayload(Map<String, String> data) {
     final screen = (data['screen'] ?? '').toLowerCase();
@@ -277,6 +289,113 @@ class PushNotifications {
     final studentId = (data['studentID'] ?? data['student_id'] ?? '').trim();
 
     switch (key) {
+      case 'notebook':
+        return '/notebook';
+      case 'superadmin_customer_inquiries':
+      case 'customer_inquiry':
+      case 'customer_inquiries':
+        final inquiryId = (data['inquiry_id'] ?? data['inquiryID'] ?? '')
+            .trim();
+        if (inquiryId.isNotEmpty) {
+          return '/super-admin/inquiries/$inquiryId';
+        }
+        return '/super-admin/inquiries';
+      case 'superadmin_school_requests':
+      case 'school_registration':
+      case 'school_registration_verified':
+      case 'school_registration_rejected':
+      case 'otp_phone_released':
+      case 'school_requests':
+        final rid = (data['registration_id'] ?? data['request_id'] ?? '')
+            .trim();
+        if (rid.isNotEmpty) {
+          return '/super-admin/school-requests/$rid';
+        }
+        return '/super-admin/school-requests';
+      case 'superadmin_user_password':
+      case 'user_credentials_sent':
+        return '/super-admin/user-password';
+      case 'superadmin_schools':
+      case 'superadmin_school_view':
+      case 'superadmin_school_edit':
+      case 'superadmin_school_register':
+        final sid = (data['schoolID'] ?? data['school_id'] ?? '').trim();
+        if (key == 'superadmin_school_register') {
+          return '/super-admin/schools/register';
+        }
+        if (sid.isNotEmpty) {
+          if (key == 'superadmin_school_edit') {
+            return '/super-admin/schools/$sid/edit';
+          }
+          return '/super-admin/schools/$sid';
+        }
+        return '/super-admin/schools';
+      case 'superadmin_system_alerts':
+        final schoolId = (data['schoolID'] ?? data['school_id'] ?? '').trim();
+        final alertId = (data['alert_id'] ?? data['alertID'] ?? '').trim();
+        final userType = (data['target_user_type'] ?? data['user_type'] ?? '')
+            .trim();
+        final q = <String, String>{
+          if (schoolId.isNotEmpty) 'schoolID': schoolId,
+          if (userType.isNotEmpty) 'user_type': userType,
+          if (alertId.isNotEmpty) 'alert_id': alertId,
+        };
+        if (q.isEmpty) return '/super-admin/system-alerts';
+        return Uri(
+          path: '/super-admin/system-alerts',
+          queryParameters: q,
+        ).toString();
+      // School roles open /system-alerts; the router sends super admin on to
+      // /super-admin/system-alerts with the same query.
+      case 'system_alerts':
+      case 'system_alert_created':
+      case 'system_alert_updated':
+        final aid = (data['alert_id'] ?? data['alertID'] ?? '').trim();
+        final sid = (data['schoolID'] ?? data['school_id'] ?? '').trim();
+        final ut = (data['target_user_type'] ?? data['user_type'] ?? '').trim();
+        final q = <String, String>{
+          if (aid.isNotEmpty) 'alert_id': aid,
+          if (sid.isNotEmpty) 'schoolID': sid,
+          if (ut.isNotEmpty) 'user_type': ut,
+        };
+        return Uri(
+          path: '/system-alerts',
+          queryParameters: q.isEmpty ? null : q,
+        ).toString();
+      case 'superadmin_system_logs':
+      case 'ip_blocked':
+      case 'ip_unblocked':
+        final ip = (data['ip_address'] ?? data['ip'] ?? '').trim();
+        if (ip.isNotEmpty) {
+          return Uri(
+            path: '/super-admin/logs/visitor',
+            queryParameters: {'ip': ip, 'ip_address': ip},
+          ).toString();
+        }
+        return '/super-admin/logs';
+      case 'support_tickets':
+      case 'support_ticket_status':
+        return _schoolTicketRoute(data);
+      case 'superadmin_support_tickets':
+      case 'superadmin_support_ticket_view':
+        final saTid = (data['ticket_id'] ?? data['ticketID'] ?? '').trim();
+        if (saTid.isNotEmpty) return '/super-admin/tickets/$saTid';
+        return '/super-admin/tickets';
+      case 'support_ticket':
+      case 'support_ticket_reply':
+        final fromSa = (data['from_super_admin'] ?? '').trim();
+        if (fromSa == '1' || fromSa.toLowerCase() == 'true') {
+          return _schoolTicketRoute(data);
+        }
+        final tid = (data['ticket_id'] ?? data['ticketID'] ?? '').trim();
+        if (tid.isNotEmpty) return '/super-admin/tickets/$tid';
+        return '/super-admin/tickets';
+      case 'superadmin_sms_config':
+      case 'superadmin_sms_config_edit':
+      case 'sms_config_saved':
+        final sid = (data['schoolID'] ?? data['school_id'] ?? '').trim();
+        if (sid.isNotEmpty) return '/super-admin/sms-config/$sid';
+        return '/super-admin/sms-config';
       case 'results':
       case 'result_published':
         return '/parent-results';
@@ -412,6 +531,35 @@ class PushNotifications {
         if (key.contains('goal')) return '/teacher/m/goals';
         if (key.contains('store')) return '/teacher/m/store-requisitions';
         if (key.contains('calendar')) return '/teacher/m/calendar';
+        if (key.contains('inquiry')) return '/super-admin/inquiries';
+        if (key.contains('school_request') ||
+            key.contains('registration') ||
+            key.contains('otp')) {
+          return '/super-admin/school-requests';
+        }
+        if (key.contains('password') || key.contains('credential')) {
+          return '/super-admin/user-password';
+        }
+        if (key.contains('alert')) return '/system-alerts';
+        if (key.contains('ticket')) {
+          if (key.contains('superadmin')) return '/super-admin/tickets';
+          return _schoolTicketRoute(data);
+        }
+        if (key.contains('sms_config') || key.contains('sms-config')) {
+          return '/super-admin/sms-config';
+        }
+        if (key.contains('log') ||
+            key.contains('ip_block') ||
+            key.contains('visitor')) {
+          final ip = (data['ip_address'] ?? data['ip'] ?? '').trim();
+          if (ip.isNotEmpty) {
+            return Uri(
+              path: '/super-admin/logs/visitor',
+              queryParameters: {'ip': ip},
+            ).toString();
+          }
+          return '/super-admin/logs';
+        }
         if (studentId.isNotEmpty) return '/pocket-money';
         return null;
     }

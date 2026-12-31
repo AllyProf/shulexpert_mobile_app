@@ -10,6 +10,7 @@ import '../../../core/widgets/app_list_card.dart';
 import '../../../core/widgets/app_picker_sheet.dart';
 import '../../../core/widgets/app_sheet_field.dart';
 import '../../../core/widgets/countdown.dart';
+import '../../shell/presentation/role_bottom_nav.dart';
 import '../data/board_api.dart';
 import 'board_widgets.dart';
 
@@ -520,7 +521,9 @@ class _BoardMeetingDetailScreenState extends State<BoardMeetingDetailScreen> {
                   12,
                   8,
                   8,
-                  8 + MediaQuery.of(ctx).padding.bottom,
+                  8 +
+                      MediaQuery.of(ctx).padding.bottom +
+                      RoleNavInset.clearOf(ctx),
                 ),
                 decoration: BoxDecoration(
                   color: ctx.palette.sheet,

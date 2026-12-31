@@ -15,6 +15,7 @@ import '../../auth/data/auth_provider.dart';
 import '../data/parent_api.dart';
 import '../data/parent_nav.dart';
 import '../data/parent_provider.dart';
+import 'payment_methods_sheet.dart';
 
 /// Make payment: bills + request control number (matches website table/cards).
 class ParentPaymentsScreen extends StatefulWidget {
@@ -39,6 +40,7 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
   String? _feeType;
   String? _studentFilter; // null = all children (website default)
   final _search = TextEditingController();
+  bool _searchOpen = false;
   List<Map<String, dynamic>> _payments = const [];
   Map<String, dynamic> _stats = const {};
 
@@ -59,6 +61,80 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  String _plainMoney(dynamic v) {
+    final n = double.tryParse('$v'.replaceAll(',', ''));
+    if (n == null) return '$v';
+    final whole = n.round();
+    return whole.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+  }
+
+  DateTime? _parseDay(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return null;
+    return DateTime.tryParse(t) ?? DateTime.tryParse(t.replaceFirst(' ', 'T'));
+  }
+
+  DateTime _nextFriday([DateTime? from]) {
+    final d = from ?? DateTime.now();
+    final add = (DateTime.friday - d.weekday + 7) % 7;
+    return DateTime(d.year, d.month, d.day + (add == 0 ? 7 : add));
+  }
+
+  String _dueLabel(DateTime day, LocaleProvider locale) {
+    const en = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    const sw = [
+      'Jumatatu',
+      'Jumanne',
+      'Jumatano',
+      'Alhamisi',
+      'Ijumaa',
+      'Jumamosi',
+      'Jumapili',
+    ];
+    final name = locale.isSwahili ? sw[day.weekday - 1] : en[day.weekday - 1];
+    return name;
+  }
+
+  Map<String, dynamic>? _topUnpaid() {
+    final unpaid = _payments.where((p) {
+      final st = '${p['status'] ?? ''}'.toUpperCase();
+      final paid = st.contains('PAID') &&
+          !st.contains('INCOMPLETE') &&
+          !st.contains('PARTIAL');
+      final bal = double.tryParse('${p['balance'] ?? ''}'.replaceAll(',', ''));
+      return !paid && (bal == null || bal > 0);
+    }).toList();
+    if (unpaid.isEmpty) return null;
+    unpaid.sort((a, b) {
+      final da = _parseDay('${a['due_date']}');
+      final db = _parseDay('${b['due_date']}');
+      if (da == null && db == null) return 0;
+      if (da == null) return 1;
+      if (db == null) return -1;
+      return da.compareTo(db);
+    });
+    return unpaid.first;
+  }
+
+  Future<void> _payNow(Map<String, dynamic> bill) async {
+    await openPaymentMethods(
+      context: context,
+      locale: context.read<LocaleProvider>(),
+      controlNumber: '${bill['control_number'] ?? ''}',
+    );
   }
 
   String _money(dynamic v) {
@@ -137,6 +213,8 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
                 '${payment['payment_status'] ?? m['payment_status'] ?? m['status'] ?? ''}',
             'payment_date':
                 '${payment['payment_date'] ?? m['payment_date'] ?? ''}',
+            'due_date':
+                '${payment['due_date'] ?? m['due_date'] ?? m['deadline'] ?? ''}',
           });
         }
       }
@@ -169,6 +247,7 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
           'Control number tayari imetengenezwa',
           'Control number already generated',
         ),
+        animate: false,
       );
       return;
     }
@@ -199,6 +278,7 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
             'Control number tayari imetengenezwa',
             'Control number already generated',
           ),
+          animate: false,
         );
       } else {
         showAppToast(context, friendlyError(e), error: true);
@@ -415,9 +495,6 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
       _stats['total_balance'] ?? _stats['outstanding'] ?? _stats['balance'],
     );
 
-    final filterActive =
-        _feeType != null || _studentFilter != null || _years.length > 1;
-
     return AppScreenScaffold(
       title: locale.t('Fanya malipo', 'Make payment'),
       subtitle: locale.t(
@@ -427,6 +504,20 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
       showBack: !widget.embedded || widget.onBack != null,
       onBack: widget.onBack,
       actions: [
+        IconButton(
+          tooltip: locale.t('Tafuta', 'Search'),
+          onPressed: () {
+            setState(() => _searchOpen = !_searchOpen);
+            if (!_searchOpen && _search.text.trim().isNotEmpty) {
+              _search.clear();
+              _load();
+            }
+          },
+          icon: Icon(
+            _searchOpen ? Icons.close_rounded : Icons.search_rounded,
+            color: Colors.white,
+          ),
+        ),
         IconButton(
           tooltip: locale.t('Chuja', 'Filter'),
           onPressed: () => _openFilters(locale),
@@ -443,32 +534,29 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Column(
               children: [
-                TextField(
-                  controller: _search,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _load(),
-                  decoration: InputDecoration(
-                    hintText: locale.t('Tafuta jina…', 'Search name…'),
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: IconButton(
-                      tooltip: locale.t('Chuja', 'Filter'),
-                      icon: Icon(
-                        Icons.tune_rounded,
-                        color: filterActive
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                if (_searchOpen) ...[
+                  TextField(
+                    controller: _search,
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _load(),
+                    decoration: InputDecoration(
+                      hintText: locale.t('Tafuta jina…', 'Search name…'),
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: context.palette.card,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
                       ),
-                      onPressed: () => _openFilters(locale),
-                    ),
-                    filled: true,
-                    fillColor: context.palette.card,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                ],
+                if (_topUnpaid() != null) ...[
+                  _payNowCard(locale, _topUnpaid()!),
+                  const SizedBox(height: 12),
+                ],
                 Row(
                   children: [
                     Expanded(
@@ -540,6 +628,68 @@ class _ParentPaymentsScreenState extends State<ParentPaymentsScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _payNowCard(LocaleProvider locale, Map<String, dynamic> bill) {
+    final amount = _plainMoney(bill['balance'] ?? bill['amount_required']);
+    final due = _parseDay('${bill['due_date']}') ?? _nextFriday();
+    final day = _dueLabel(due, locale);
+    final name = '${bill['student_name'] ?? ''}'.trim();
+    return Material(
+      color: AppColors.primary,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              locale.t(
+                'Lipa $amount ifikapo $day',
+                'Pay $amount by $day',
+              ),
+              style: const TextStyle(
+                fontFamily: 'Century Gothic',
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+            if (name.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                name,
+                style: TextStyle(
+                  fontFamily: 'Century Gothic',
+                  fontSize: 13,
+                  color: Colors.white.withValues(alpha: 0.85),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                onPressed: () => _payNow(bill),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.primary,
+                ),
+                icon: const Icon(Icons.payments_rounded),
+                label: Text(
+                  locale.t('Lipa sasa', 'Pay now'),
+                  style: const TextStyle(
+                    fontFamily: 'Century Gothic',
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

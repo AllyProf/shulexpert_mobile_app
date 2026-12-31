@@ -410,9 +410,7 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
 
     String driverNameFor(int? rid, Map<String, dynamic>? veh) {
       final fromVeh = s(
-        veh?['driver_name'] ??
-            asMap(veh?['driver'])['name'] ??
-            veh?['driver'],
+        veh?['driver_name'] ?? asMap(veh?['driver'])['name'] ?? veh?['driver'],
       );
       if (fromVeh.isNotEmpty) return fromVeh;
       final r = routeById(rid);
@@ -440,9 +438,7 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
 
     String driverPhoneFor(int? rid, Map<String, dynamic>? veh) {
       final fromVeh = s(
-        veh?['driver_phone'] ??
-            asMap(veh?['driver'])['phone'] ??
-            veh?['phone'],
+        veh?['driver_phone'] ?? asMap(veh?['driver'])['phone'] ?? veh?['phone'],
       );
       if (fromVeh.isNotEmpty) return fromVeh;
       final r = routeById(rid);
@@ -799,6 +795,14 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
   }
 
   Future<void> _startTrip(Map<String, dynamic> trip) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Anza safari hii?',
+      en: 'Start this trip?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final id = transportInt(trip['id'] ?? trip['trip_id'] ?? trip['tripID']);
     if (id == null || _busyTripId != null) return;
     final l = context.read<LocaleProvider>();
@@ -897,6 +901,14 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
   }
 
   Future<void> _completeTrip(Map<String, dynamic> trip) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Kamilisha safari hii?',
+      en: 'Complete this trip?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final id = transportInt(trip['id'] ?? trip['trip_id'] ?? trip['tripID']);
     if (id == null || _busyTripId != null) return;
     final l = context.read<LocaleProvider>();
@@ -936,7 +948,10 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
       if (e.code == 'students_still_on_bus' || e.statusCode == 422) {
         setState(() => _busyTripId = null);
         final cleanMsg = e.message
-            .replaceAll(RegExp(r'\s*\(or pass force=1\)', caseSensitive: false), '')
+            .replaceAll(
+              RegExp(r'\s*\(or pass force=1\)', caseSensitive: false),
+              '',
+            )
             .trim();
         final forceComplete = await showTransportConfirmDialog(
           context,
@@ -952,9 +967,10 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
         } else {
           setState(() => _busyTripId = id);
           try {
-            final res2 = await context
-                .read<TransportApi>()
-                .completeTrip(id, force: true);
+            final res2 = await context.read<TransportApi>().completeTrip(
+              id,
+              force: true,
+            );
             if (!mounted) return;
             showAppToast(
               context,
@@ -991,10 +1007,7 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _TripDetailBottomSheet(
-        tripId: id,
-        initialTrip: trip,
-      ),
+      builder: (_) => _TripDetailBottomSheet(tripId: id, initialTrip: trip),
     );
     if (!mounted) return;
     await _load(soft: true);
@@ -1078,7 +1091,9 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
                       t['id'] ?? t['trip_id'] ?? t['tripID'],
                     );
                     final route = s(
-                      t['route_name'] ?? asMap(t['route'])['name'] ?? t['title'],
+                      t['route_name'] ??
+                          asMap(t['route'])['name'] ??
+                          t['title'],
                     );
                     final vehicleObj = asMap(t['vehicle']);
                     final vehicle = s(
@@ -1124,7 +1139,10 @@ class TransportTripsScreenState extends State<TransportTripsScreen> {
 
                     final waitingNextDay = t['waiting_for_next_day'] == true;
                     final nextScheduledDisplay = waitingNextDay
-                        ? s(t['next_scheduled_display'] ?? t['next_scheduled_at'])
+                        ? s(
+                            t['next_scheduled_display'] ??
+                                t['next_scheduled_at'],
+                          )
                         : '';
 
                     return _TripListCard(
@@ -1563,6 +1581,14 @@ class _MarkStudentsLandedSheetState extends State<_MarkStudentsLandedSheet> {
   }
 
   Future<void> _markLanded(Map<String, dynamic> st, int index) async {
+    if (!await confirmAction(
+      context,
+      sw: 'Thibitisha mwanafunzi ameshuka?',
+      en: 'Mark this student as dropped off?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     if (_landingKey != null) return;
     final l = context.read<LocaleProvider>();
     final studentObj = asMap(st['student']);
@@ -1732,10 +1758,11 @@ class _MarkStudentsLandedSheetState extends State<_MarkStudentsLandedSheet> {
                                 width: 40,
                                 height: 40,
                                 decoration: BoxDecoration(
-                                  color: (isLanded
-                                          ? transportGreen
-                                          : AppColors.primary)
-                                      .withValues(alpha: 0.12),
+                                  color:
+                                      (isLanded
+                                              ? transportGreen
+                                              : AppColors.primary)
+                                          .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(11),
                                 ),
                                 child: Icon(
@@ -1880,7 +1907,10 @@ class _MarkStudentsLandedSheetState extends State<_MarkStudentsLandedSheet> {
                     ),
                     icon: const Icon(Icons.flag_rounded, size: 18),
                     label: Text(
-                      l.t('Wote Wameshuka — Maliza Safari', 'All Landed — Complete Trip'),
+                      l.t(
+                        'Wote Wameshuka — Maliza Safari',
+                        'All Landed — Complete Trip',
+                      ),
                       style: const TextStyle(
                         fontFamily: 'Century Gothic',
                         fontWeight: FontWeight.w800,

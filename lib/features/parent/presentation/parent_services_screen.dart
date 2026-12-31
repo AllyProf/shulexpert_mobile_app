@@ -14,11 +14,7 @@ class ParentServicesScreen extends StatefulWidget {
   final bool embedded;
   final VoidCallback? onBack;
 
-  const ParentServicesScreen({
-    super.key,
-    this.embedded = false,
-    this.onBack,
-  });
+  const ParentServicesScreen({super.key, this.embedded = false, this.onBack});
 
   @override
   State<ParentServicesScreen> createState() => _ParentServicesScreenState();
@@ -111,6 +107,13 @@ class _ParentServicesScreenState extends State<ParentServicesScreen> {
         title: locale.t('Past papers', 'Past papers'),
         badge: parent.unreadPastPapers,
         onTap: () => context.push('/parent-past-papers'),
+      ),
+      _ParentItem(
+        id: 'notebook',
+        icon: Icons.edit_note_rounded,
+        color: const Color(0xFF00897B),
+        title: locale.t('Daftari langu', 'My Notebook'),
+        onTap: () => context.push('/notebook'),
       ),
       _ParentItem(
         id: 'pay',

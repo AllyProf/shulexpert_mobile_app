@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/api/api_exception.dart';
@@ -7,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/widgets/system_alerts_strip.dart';
 import '../../auth/data/auth_provider.dart';
 import '../../board/presentation/board_widgets.dart';
 import '../../dashboard/presentation/widgets/home_chrome.dart';
@@ -26,17 +28,28 @@ import 'hostel_widgets.dart';
 /// Matron / Patron shell — same 5-slot nav as Watchman & Teacher:
 /// Home | Roll Call | Report Sick (center) | Sick Bay | Profile
 class HostelHomeScreen extends StatefulWidget {
-  const HostelHomeScreen({super.key});
+  final int initialTab;
+  const HostelHomeScreen({super.key, this.initialTab = 0});
 
   @override
   State<HostelHomeScreen> createState() => _HostelHomeScreenState();
 }
 
 class _HostelHomeScreenState extends State<HostelHomeScreen> {
-  int _index = 0;
+  late int _index = widget.initialTab == 2 ? 0 : widget.initialTab.clamp(0, 4);
   final _homeKey = GlobalKey<_HostelHomeTabState>();
   final _rollCallKey = GlobalKey<HostelRollCallScreenState>();
   final _sickKey = GlobalKey<HostelSickScreenState>();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialTab == 2) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openReportSick();
+      });
+    }
+  }
 
   void _goHome() => setState(() => _index = 0);
 
@@ -401,6 +414,7 @@ class _HostelHomeTabState extends State<_HostelHomeTab> {
                                 minHeight: 2,
                               ),
                             ),
+                          const SystemAlertsStrip(),
                           HostelSessionTabs(
                             session: _session,
                             onChanged: (sess) {
@@ -629,6 +643,24 @@ class _HostelHomeTabState extends State<_HostelHomeTab> {
                                 hostelBlue,
                                 l.t('Ripoti', 'Hostel Report'),
                                 widget.onOpenReport,
+                              ),
+                              (
+                                Icons.calculate_rounded,
+                                AppColors.primary,
+                                l.t('Zana za Hisabati', 'Mathematics Toolkit'),
+                                () => context.push('/math-toolkit'),
+                              ),
+                              (
+                                Icons.edit_note_rounded,
+                                const Color(0xFF00897B),
+                                l.t('Daftari langu', 'My Notebook'),
+                                () => context.push('/notebook'),
+                              ),
+                              (
+                                Icons.view_in_ar_rounded,
+                                const Color(0xFF5E35B1),
+                                l.t('Kujifunza kwa 3D', 'Interactive Learning'),
+                                () => context.push('/learning'),
                               ),
                               (
                                 Icons.inventory_2_rounded,

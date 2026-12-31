@@ -25,11 +25,7 @@ class WatchmanProfileScreen extends StatefulWidget {
   final bool embedded;
   final VoidCallback? onBack;
 
-  const WatchmanProfileScreen({
-    super.key,
-    this.embedded = false,
-    this.onBack,
-  });
+  const WatchmanProfileScreen({super.key, this.embedded = false, this.onBack});
 
   @override
   State<WatchmanProfileScreen> createState() => _WatchmanProfileScreenState();
@@ -87,8 +83,7 @@ class _WatchmanProfileScreenState extends State<WatchmanProfileScreen> {
   Map<String, dynamic> get _schoolInfo => {
     for (final k in const ['school_name', 'schoolID', 'name'])
       if (s(_school[k]).isNotEmpty) k: _school[k],
-    if (s(_watchman['schoolID']).isNotEmpty &&
-        s(_school['schoolID']).isEmpty)
+    if (s(_watchman['schoolID']).isNotEmpty && s(_school['schoolID']).isEmpty)
       'schoolID': _watchman['schoolID'],
   };
 
@@ -150,6 +145,14 @@ class _WatchmanProfileScreenState extends State<WatchmanProfileScreen> {
   }
 
   Future<void> _logout() async {
+    if (!await confirmAction(
+      context,
+      sw: 'Ondoka kwenye akaunti?',
+      en: 'Log out of your account?',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     context.read<BoardProvider>().reset();
     context.read<TeacherProvider>().reset();
     context.read<ParentProvider>().reset();
@@ -207,14 +210,9 @@ class _WatchmanProfileScreenState extends State<WatchmanProfileScreen> {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 110),
       child: Table(
-        columnWidths: const {
-          0: FlexColumnWidth(1.1),
-          1: FlexColumnWidth(1.6),
-        },
+        columnWidths: const {0: FlexColumnWidth(1.1), 1: FlexColumnWidth(1.6)},
         border: TableBorder(
-          horizontalInside: BorderSide(
-            color: palette.divider,
-          ),
+          horizontalInside: BorderSide(color: palette.divider),
         ),
         children: [
           for (var i = 0; i < rows.length; i++)

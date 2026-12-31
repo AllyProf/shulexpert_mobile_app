@@ -13,8 +13,8 @@ import '../../../core/l10n/locale_provider.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/app_form_fields.dart';
 import '../../../core/widgets/language_picker_sheet.dart';
-import '../../../core/widgets/professional_loading_overlay.dart';
 import '../../../core/services/biometric_auth_service.dart';
+import '../../splash/presentation/splash_screen.dart';
 import '../data/auth_provider.dart';
 import '../data/saved_account.dart';
 import '../../../core/widgets/school_logo_avatar.dart';
@@ -40,6 +40,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loadingSaved = true;
   bool _biometricAvailable = false;
   bool _biometricEnabled = false;
+  bool _fingerprintPrompted = false;
+  VoidCallback? _splashBioWait;
 
   static const _supportPhone = '+255749719998';
   static const _supportPhoneDisplay = '+255 749 719 998';
@@ -86,7 +88,19 @@ class _LoginScreenState extends State<LoginScreen> {
         _emailController.text = saved.email;
       }
     });
-    // Do not auto-trigger fingerprint — user taps the icon to sign in.
+    if (available && enabled && hasCreds && saved != null) {
+      _splashBioWait = () {
+        if (!mounted || _fingerprintPrompted) return;
+        if (SplashStatus.instance.active) return;
+        _fingerprintPrompted = true;
+        final wait = _splashBioWait;
+        if (wait != null) SplashStatus.instance.removeListener(wait);
+        _splashBioWait = null;
+        _loginWithBiometric();
+      };
+      SplashStatus.instance.addListener(_splashBioWait!);
+      _splashBioWait!();
+    }
   }
 
   Future<void> _switchAccount() async {
@@ -94,6 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
     await BiometricAuthService.instance.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('fingerprint_prompt_shown');
+    await prefs.remove('fingerprint_prompt_declined');
     if (!mounted) return;
     setState(() {
       _savedAccount = null;
@@ -108,6 +123,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    final wait = _splashBioWait;
+    if (wait != null) SplashStatus.instance.removeListener(wait);
     _emailController.dispose();
     _passwordController.dispose();
     _emailFocus.dispose();
@@ -146,20 +163,62 @@ class _LoginScreenState extends State<LoginScreen> {
       context.go('/home');
       return;
     }
-    if (!success && mounted && !auth.isBlocked) {
-      showAppToast(context, auth.errorMessage ?? 'Login failed', error: true);
-    }
+    if (!success && mounted) await _showLoginError(auth);
   }
 
-  /// First-login iOS-style prompt — shown once until the user enables or declines.
-  Future<void> _offerFingerprintEnable(BiometricAuthService bio) async {
+  /// Short toast for a wrong password or no network. When the account itself
+  /// may not use the app, a dialog says why and offers help.
+  Future<void> _showLoginError(AuthProvider auth) async {
+    final l = context.read<LocaleProvider>();
+    final problem = auth.loginProblem;
+    if (problem == null || !problem.isAccessDenied) {
+      final msg = (auth.errorMessage ?? '').trim();
+      showAppToast(
+        context,
+        msg.isEmpty ? l.t('Imeshindwa kuingia', 'Could not sign in') : msg,
+        error: true,
+      );
+      return;
+    }
+    final callSupport = await showCupertinoDialog<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(problem.title),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(problem.message),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.t('Piga msaada', 'Call support')),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l.t('Sawa', 'OK')),
+          ),
+        ],
+      ),
+    );
+    if (callSupport == true && mounted) await _callSupport();
+  }
+
+  /// First-login iOS-style prompt — shown until the user enables or declines.
+  Future<void> _offerFingerprintEnable(
+    BiometricAuthService bio, {
+    required String email,
+    required String password,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool('fingerprint_prompt_shown') == true) return;
+    if (prefs.getBool('fingerprint_prompt_declined') == true) return;
     if (!mounted) return;
 
     final l = context.read<LocaleProvider>();
     final enable = await showCupertinoDialog<bool>(
       context: context,
+      useRootNavigator: true,
       barrierDismissible: false,
       builder: (ctx) => CupertinoAlertDialog(
         title: Text(
@@ -188,16 +247,13 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
 
-    await prefs.setBool('fingerprint_prompt_shown', true);
-    if (enable != true || !mounted) return;
-
-    final ok = await bio.authenticate(
-      reason: l.t(
-        'Thibitisha alama ya kidole',
-        'Confirm your fingerprint',
-      ),
-    );
-    if (ok) await bio.setEnabled(true);
+    if (enable == true) {
+      await bio.saveCredentials(email: email, password: password);
+      return;
+    }
+    if (enable == false) {
+      await prefs.setBool('fingerprint_prompt_declined', true);
+    }
   }
 
   Future<void> _login() async {
@@ -206,39 +262,40 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final auth = context.read<AuthProvider>();
     final preferChange = _preferChangePassword;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    auth.setHoldLoginRoute(true);
     final success = await auth.login(
-      _emailController.text.trim(),
-      _passwordController.text,
+      email,
+      password,
       _deviceName,
       preferChangePassword: preferChange,
     );
 
-    if (success && mounted) {
+    if (success) {
       _preferChangePassword = false;
       final bio = BiometricAuthService.instance;
       final available = await bio.isAvailable();
       final alreadyOn = await bio.isEnabled();
-      // Always stash for next quick login; enable fingerprint after opt-in.
-      await bio.stashCredentials(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-      );
-      if (!mounted) return;
+      await bio.stashCredentials(email: email, password: password);
 
       if (alreadyOn) {
-        await bio.setEnabled(true);
+        await bio.saveCredentials(email: email, password: password);
       } else if (available) {
-        await _offerFingerprintEnable(bio);
+        await _offerFingerprintEnable(bio, email: email, password: password);
       }
 
+      auth.releaseLoginRoute();
       if (!mounted) return;
-      context.go('/home');
+      context.go(
+        auth.needsPasswordChange ? '/force-password' : auth.landingRoute,
+      );
       return;
     }
 
-    if (!success && mounted && !auth.isBlocked) {
-      showAppToast(context, auth.errorMessage ?? 'Login failed', error: true);
-    }
+    auth.releaseLoginRoute();
+
+    if (mounted) await _showLoginError(auth);
   }
 
   Future<void> _forgotPassword(LocaleProvider locale) async {
@@ -428,10 +485,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
-          if (auth.isLoading)
-            ProfessionalLoadingOverlay(
-              message: locale.t('Inaingia…', 'Signing in…'),
-            ),
         ],
       ),
     );

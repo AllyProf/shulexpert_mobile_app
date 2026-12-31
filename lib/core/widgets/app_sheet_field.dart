@@ -28,7 +28,8 @@ class AppSheetField extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final hasValue = value != null && value!.isNotEmpty;
-    final hasError = error != null && error!.isNotEmpty;
+    final err = error;
+    final hasError = err != null && err.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -86,7 +87,7 @@ class AppSheetField extends StatelessWidget {
         if (hasError) ...[
           const SizedBox(height: 6),
           Text(
-            error!,
+            err!,
             style: const TextStyle(
               fontFamily: 'Century Gothic',
               fontSize: 12,

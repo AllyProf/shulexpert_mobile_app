@@ -37,6 +37,8 @@ class AppScreenScaffold extends StatelessWidget {
     final isDark = palette.isDark;
     final isRoleNav = bottomBar is RoleBottomNav;
     final hideRoleNav = isRoleNav && RoleBottomNav.keyboardOpen(context);
+    final liftAboveNav =
+        bottomBar != null && !isRoleNav && RoleNavInset.activeOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -114,7 +116,15 @@ class AppScreenScaffold extends StatelessWidget {
               ),
             ),
             if (bottomBar != null && !hideRoleNav)
-              ColoredBox(color: palette.card, child: bottomBar!),
+              ColoredBox(
+                color: palette.card,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: liftAboveNav ? RoleNavInset.overhang : 0,
+                  ),
+                  child: bottomBar!,
+                ),
+              ),
           ],
         ),
       ),
